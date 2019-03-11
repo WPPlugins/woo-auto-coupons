@@ -1,0 +1,51 @@
+=== WooCommerce Auto Coupons ===
+Contributors: rermis
+Tags: woocommerce, coupons, auto, apply, auto apply, quantity, discount, url coupons, url, coupon
+Requires at least: 4.6
+Tested up to: 5.1
+Stable tag: 1.0.3
+
+Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
+
+== Description ==
+Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
+
+= Special Features =
+* Apply coupons when native WooCommerce coupon conditions are met
+* Apply coupons when minimum product quantities are reached
+* Apply coupons when a URL is visited
+* Troubleshoot coupons easily by adding /?troubleshoot to the cart page URL
+
+
+== Installation ==
+1. Upload the plugin files to the `/wp-content/plugins/auto-coupons` directory, or install the plugin through the WordPress plugins screen directly.
+2. Activate the plugin through the \'Plugins\' screen in WordPress
+3. Go to the WooCommerce > Coupons page
+4. Create a coupon or visit an existing coupon
+5. Auto Apply settings are found on the General tab inside all WooCommerce coupons
+
+== Screenshots ==
+1. Coupon Applied
+2. Minimum Quantity for discount
+3. Admin Settings
+4. Troubleshooting mode
+
+== Changelog ==
+= 1.0.3 = * Fixed empty admin menu item
+= 1.0.2 = * Improved images and tags
+= 1.0.1 = * Basic functionality created
+
+
+== Frequently Asked Questions ==
+
+= Does this plugin have a coupon limit? =
+This plugin works with an unlimited number of coupons.
+
+= Why isn't my coupon auto-applying? =
+The coupon will apply only when conditions are met.  This includes conditions in the WooCommerce coupon settings under Usage Restriction and Usage Limits.  For instance, the coupon expiration date (if set) must be in the future.
+
+= How can I troubleshoot my coupons? =
+To troubleshoot, you must be logged in as an administrator.  Visit the cart page and add /?troubleshoot to the URL in the address bar.  This will list all auto-apply coupons and the status.
+
+= Where can I get support? =
+Reach out to us anytime for [additional support](https://richardlerma.com/#contact).
