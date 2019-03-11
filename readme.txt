@@ -3,7 +3,7 @@ Contributors: rermis
 Tags: woocommerce, coupons, auto, apply, auto apply, quantity, discount, url coupons, url, coupon
 Requires at least: 4.6
 Tested up to: 5.1
-Stable tag: 1.0.3
+Stable tag: 1.0.5
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -31,6 +31,7 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 1.0.5 = * Fixed removal logic when coupon no longer qualifies
 = 1.0.3 = * Fixed empty admin menu item
 = 1.0.2 = * Improved images and tags
 = 1.0.1 = * Basic functionality created

@@ -3,7 +3,7 @@
 Plugin Name: WooCommerce Auto Coupons
 Description: Apply WooCommerce Coupons automatically.
 Author: R1CM
-Version: 1.0.3
+Version: 1.0.5
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019 - richardlerma.com - All Rights Reserved
@@ -11,7 +11,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 */
 
-global $wac_version; $wac_version='1.0.3';
+global $wac_version; $wac_version='1.0.5';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/error_activation.txt', ob_get_contents());}
@@ -134,15 +134,15 @@ function wac_apply_coupons() {
     $reason='';
 
     $qty_in_cart=wac_qty_in_cart($c->product_ids);
-    if(!empty($c->product_ids) && $qty_in_cart<1 && empty($coupon)) {if($ts>0) {$valid=0; $reason.='No qualifying cart items.';} else continue;}
+    if(!empty($c->product_ids) && $qty_in_cart<1 && empty($coupon)) {if($ts>0) {$valid=0; $reason.=' No qualifying cart items.';} else continue;}
     if(wac_in(strtolower($coupon_code),$cart->applied_coupons)) $applied=1; else $applied=0;
 
     if($cart_items==0 && empty($coupon)) {$valid=0; $reason.=' No Items in Cart.';}
     if(!empty($individual_use)) {$valid=0; $reason.=" Individual Use Coupon [$individual_use] already applied.";}
 
     if($valid>0 && ($c->min_qty>0 || $c->max_qty>0)) { // Check Qty
-      if($c->min_qty>0 && $qty_in_cart<$c->min_qty) if($ts>0) {$valid=0; $reason.='Min quantity not met.';} else {echo "<div class='woocommerce-message'><i class='fas fa-tags'></i> Add ".floatval($c->min_qty-$qty_in_cart)." more ".$c->product." to qualify for a discount.</div>"; continue;}
-      if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {$valid=0; $reason="Max quantity exceeded.";}
+      if($c->min_qty>0 && $qty_in_cart<$c->min_qty) {$valid=0; if($ts>0) $reason.=' Min quantity not met.'; else echo "<div class='woocommerce-message'><i class='fas fa-tags'></i> Add ".floatval($c->min_qty-$qty_in_cart)." more ".$c->product." to qualify for a discount.</div>";}
+      if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {$valid=0; $reason=" Max quantity exceeded.";}
     }
 
     if($valid>0) $valid=wac_is_coupon_valid($coupon_code);
@@ -158,7 +158,7 @@ function wac_apply_coupons() {
       if($applied) $woocommerce->cart->remove_coupon($coupon_code); // Remove From Cart
       if(!$applied && $ts>0) {
         if(empty($reason)) $reason=wac_is_coupon_valid($coupon_code,1);
-        echo "<div class='woocommerce-message wac_msg'><i class='fas fa-exclamation-triangle'></i> $coupon_code - $reason</div>";
+        echo "<div class='woocommerce-message wac_msg'><i class='fas fa-exclamation-triangle'></i> $coupon_code -$reason</div>";
       }
     } ?>
     <style>.cart-discount.coupon-<?php echo strtolower(str_replace(' ','-',$coupon_code));?> .woocommerce-remove-coupon{display:none!important}</style><?php 
@@ -189,7 +189,7 @@ function wac_style_coupons() {
     <script type='text/javascript'>setTimeout(function(){wac_style_cpn('<?php echo strtolower($coupon_code);?>');},1000);</script><?php 
   } ?>
   <script type='text/javascript'>
-    function wac_rc(e){setTimeout(function(){e.classList.remove('anm');},2000);}
+    function wac_rc(e){setTimeout(function(){e.classList.remove('anm');},3000);}
     function wac_style_cpn(coupon_code) {
       var coupon_class='coupon-'+coupon_code;
       if(!document.getElementsByClassName(coupon_class)) return;
