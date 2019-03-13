@@ -3,7 +3,7 @@
 Plugin Name: WooCommerce Auto Coupons
 Description: Apply WooCommerce Coupons automatically.
 Author: R1CM
-Version: 1.0.5
+Version: 1.0.6
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019 - richardlerma.com - All Rights Reserved
@@ -11,7 +11,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 */
 
-global $wac_version; $wac_version='1.0.5';
+global $wac_version; $wac_version='1.0.6';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/error_activation.txt', ob_get_contents());}
@@ -37,7 +37,6 @@ function wac_activate($upgrade) {
   require_once(ABSPATH.'wp-admin/includes/upgrade.php');
   update_option('wac_db_version',$wac_version,'no');
   if(function_exists('wac_pro_ping'))wac_pro_ping(2);
-  ?><script type'text/javascript'>window.location.href='<?php echo get_admin_url(null,'admin.php?page=woo-auto-coupons');?>&updated=1';</script><?php 
 }
 register_activation_hook(__FILE__,'wac_activate');
 function wac_shh() { ?><style type='text/css'>div.error{display:none!important}</style><?php }
@@ -208,7 +207,7 @@ function wac_style_coupons() {
 // WC Admin Coupon Quantity
 function wac_qty_add_coupon_field() {
   echo "<div class='options_group'>
-    <p class='form-field' style='background:#0073aa'><label style='color:#fff;font-variant-caps:all-small-caps;font-size:1.3em'><span class='dashicons dashicons-admin-settings' style='vertical-align:text-top'></span> Auto Apply</label></p>";
+    <p class='form-field' style='background:#0073aa'><label style='color:#fff;font-variant-caps:all-small-caps;font-size:1.3em'><span class='dashicons dashicons-admin-settings' style='vertical-align:text-top'></span> Auto Settings</label></p>";
     woocommerce_wp_checkbox(array('id'=>'_wc_auto_apply','label'=> __('Auto Apply','wc-auto-apply'),'placeholder'=>'','desc_tip'=>'true','description'=> __('Optional. Check to automatically apply this coupon to all qualifying carts.','wc-auto-apply')));
     woocommerce_wp_checkbox(array('id'=>'_wc_url_apply','label'=> __('Apply via URL','wc-url-apply'),'placeholder'=>'','desc_tip'=>'true','description'=> __('Optional. Check to apply this coupon when visiting /?coupon=NAMEOFCOUPON.','wc-url-apply')));
 

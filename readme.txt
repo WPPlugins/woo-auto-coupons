@@ -1,9 +1,9 @@
 === WooCommerce Auto Coupons ===
 Contributors: rermis
-Tags: woocommerce, coupons, auto, apply, auto apply, quantity, discount, url coupons, url, coupon
+Tags: woocommerce, coupons, auto apply, quantity, discount
 Requires at least: 4.6
 Tested up to: 5.1
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -18,7 +18,7 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 
 
 == Installation ==
-1. Upload the plugin files to the `/wp-content/plugins/auto-coupons` directory, or install the plugin through the WordPress plugins screen directly.
+1. Upload the plugin files to the `/wp-content/plugins/woo-auto-coupons` directory, or install the plugin through the WordPress plugins screen directly.
 2. Activate the plugin through the \'Plugins\' screen in WordPress
 3. Go to the WooCommerce > Coupons page
 4. Create a coupon or visit an existing coupon
@@ -31,6 +31,7 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 1.0.6 = * Adjusted keywords and installation instructions
 = 1.0.5 = * Fixed removal logic when coupon no longer qualifies
 = 1.0.3 = * Fixed empty admin menu item
 = 1.0.2 = * Improved images and tags
