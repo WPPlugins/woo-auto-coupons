@@ -3,7 +3,7 @@
 Plugin Name: WooCommerce Auto Coupons
 Description: Apply WooCommerce Coupons automatically.
 Author: Richard Lerma Design & Development
-Version: 1.0.7
+Version: 1.0.8
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019 - richardlerma.com - All Rights Reserved
@@ -11,7 +11,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 */
 
-global $wac_version; $wac_version='1.0.7';
+global $wac_version; $wac_version='1.0.8';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/error_activation.txt', ob_get_contents());}
@@ -108,7 +108,7 @@ function wac_qty_in_cart($product_id) {
 }
 
 function wac_apply_coupons() {
-  if(wac_in('administrator',current_user_role()) && isset($_GET['troubleshoot'])) $ts=1; else $ts=0;
+  if(current_user_can('administrator') && isset($_GET['troubleshoot'])) $ts=1; else $ts=0;
   $req='';
   $meta='_wc_auto_apply';
   if(isset($_GET['coupon'])) {$coupon=sanitize_text_field($_GET['coupon']); $req.=" AND post_title='$coupon'"; $meta='_wc_url_apply';}
