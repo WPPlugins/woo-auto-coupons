@@ -3,17 +3,17 @@
 Plugin Name: WooCommerce Auto Coupons
 Description: Apply WooCommerce Coupons automatically.
 Author: Richard Lerma Design & Development
-Version: 1.0.9
+Version: 1.1
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 3.5.0
-WC tested up to: 3.6.0
+WC tested up to: 3.6.2
 */
 
-global $wac_version; $wac_version='1.0.9';
+global $wac_version; $wac_version='1.1';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/error_activation.txt', ob_get_contents());}
@@ -153,7 +153,7 @@ function wac_apply_coupons() {
 
     if($valid>0 && ($c->min_qty>0 || $c->max_qty>0)) { // Check Qty
       if($c->min_qty>0 && $qty_in_cart<$c->min_qty) {$valid=0; if($ts>0) $reason.=' Min quantity not met.'; else echo "<div class='woocommerce-message'><i class='fas fa-tags'></i> Add ".floatval($c->min_qty-$qty_in_cart)." more ".$c->product." to qualify for a discount.</div>";}
-      if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {$valid=0; $reason=" Max quantity exceeded.";}
+      if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {$valid=0; if($ts>0) $reason=' Max quantity exceeded.'; else echo "<div class='woocommerce-message'><i class='fas fa-tags'></i> Reduce ".$c->product." quantity to ".$c->max_qty." to qualify for a discount.</div>";}
     }
 
     if($valid>0) $valid=wac_is_coupon_valid($coupon_code);
@@ -222,10 +222,53 @@ function wac_qty_add_coupon_field() {
     <p class='form-field' style='background:#0073aa'><label style='color:#fff;font-variant-caps:all-small-caps;font-size:1.3em'><span class='dashicons dashicons-admin-settings' style='vertical-align:text-top'></span> Auto Settings</label></p>";
     woocommerce_wp_checkbox(array('id'=>'_wc_auto_apply','label'=> __('Auto Apply','wc-auto-apply'),'placeholder'=>'','desc_tip'=>'true','description'=> __('Optional. Check to automatically apply this coupon to all qualifying carts.','wc-auto-apply')));
     woocommerce_wp_checkbox(array('id'=>'_wc_url_apply','label'=> __('Apply via URL','wc-url-apply'),'placeholder'=>'','desc_tip'=>'true','description'=> __('Optional. Check to apply this coupon when visiting /?coupon=NAMEOFCOUPON.','wc-url-apply')));
-
+  echo "<div class='_wc_qty'>";
     woocommerce_wp_text_input(array('id'=>'_wc_min_qty','label'=> __('Min Product Quantity','wc-min-qty'),'placeholder'=>'','desc_tip'=>'true','description'=> __('Optional. Set a minimum product quantity for this coupon. Enter a number, 1 or greater.','wc-min-qty')));
     woocommerce_wp_text_input(array('id'=>'_wc_max_qty','label'=> __('Max Product Quantity','wc-max-qty'),'placeholder'=>'','desc_tip'=>'true','description'=> __('Optional. Set a maximum quantity limit allowed per coupon. Enter a number, 1 or greater.','wc-max-qty')));
-  echo '</div>';
+  echo "</div>
+    </div>
+    <script type='text/javascript'>
+      function wac_dsp_qty() {
+        wcaa=document.getElementById('_wc_auto_apply');
+        wcmn=document.getElementById('_wc_min_qty');
+        wcmx=document.getElementById('_wc_max_qty');
+        if(wcmn.value>0) tmn=wcmn.value;
+        if(wcmx.value>0) tmx=wcmx.value;
+        if(wcaa.checked) {
+          document.getElementsByClassName('_wc_qty')[0].style.visibility='visible';
+          if(typeof tmn!=='undefined') wcmn.value=tmn;
+          if(typeof tmx!=='undefined') wcmx.value=tmx;
+          if(wcmn.value>0 && wcmx.value && wcmn.value>wcmx.value) alert('Min quantity must be less than max quantity.');
+        } else {
+          document.getElementsByClassName('_wc_qty')[0].style.visibility='hidden';
+          wcmn.value='';
+          wcmx.value='';
+        }
+      }
+      wac_dsp_qty();
+      
+      function wac_val_qty() {
+        wcmn=document.getElementById('_wc_min_qty');
+        wcmx=document.getElementById('_wc_max_qty');
+        if(wcmn.value>0 && wcmx.value && parseInt(wcmn.value)>parseInt(wcmx.value)) {
+          alert('Min quantity must be less than max quantity.');
+          wcmn.style.borderColor='red';
+        } else wcmn.style.borderColor='';
+      }
+      document.getElementById('_wc_min_qty').onchange=function(){wac_val_qty();};
+      document.getElementById('_wc_max_qty').onchange=function(){wac_val_qty();};
+      
+      document.getElementById('_wc_auto_apply').onclick=function(){
+        cpn=document.getElementById('title').value;
+        if(this.checked)alert('This setting will apply the '+cpn+' coupon to ALL qualifying carts on the cart or checkout page.');
+        wac_dsp_qty();
+      }
+      document.getElementById('_wc_url_apply').onclick=function(){
+        cpn=document.getElementById('title').value;
+        if(this.checked)alert('This setting will apply the coupon when visiting /?coupon='+cpn+'.\\n\\nOnly when all other conditions of this coupon are met.');
+      };
+    </script>
+  ";
 }
 add_action('woocommerce_coupon_options','wac_qty_add_coupon_field');
 
