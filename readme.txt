@@ -1,9 +1,9 @@
-=== WooCommerce Auto Coupons ===
+=== Auto Coupons for WooCommerce ===
 Contributors: rermis
 Tags: woocommerce, coupons, auto apply, quantity, discount
 Requires at least: 4.6
-Tested up to: 5.1
-Stable tag: 1.1.1
+Tested up to: 5.4
+Stable tag: 1.2.12
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -31,6 +31,19 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 1.2.12 = * Compatibility check for WC 4.3
+= 1.2.11 = * Accommodation for custom admin URL
+= 1.2.10 = * Compatibility check for WC 4.2
+= 1.2.9 = * Compatibility check for WC 4.1
+= 1.2.8 = * Compatibility with WP 5.4
+= 1.2.7 = * Updates to plugin name
+= 1.2.6 = * Compatibility check for WC 4.0
+= 1.2.5 = * Minor updates for WC 3.9
+= 1.2.4 = * Minor updates for WC 3.8
+= 1.2.3 = * Compatibility with WP 5.3
+= 1.2.2 = * Minor updates for WC 3.7
+= 1.2.1 = * Assign cart notifications a css class of 'wac' for ease of further customization.
+= 1.2.0 = * Added handling of individual use coupons. Improved icons and color compatibility.
 = 1.1.1 = * Improved admin input validation and input descriptions. Added cart messaging for max quantity limit.
 = 1.0.9 = * WooCommerce version compatibility testing and indicator
 = 1.0.8 = * current_user_can fixes
