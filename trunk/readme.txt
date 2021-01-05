@@ -2,8 +2,8 @@
 Contributors: rermis
 Tags: woocommerce, coupons, auto apply, quantity, discount
 Requires at least: 4.6
-Tested up to: 5.4
-Stable tag: 1.2.12
+Tested up to: 5.6
+Stable tag: 2.0.0
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -20,9 +20,9 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 == Installation ==
 1. Upload the plugin files to the `/wp-content/plugins/woo-auto-coupons` directory, or install the plugin through the WordPress plugins screen directly.
 2. Activate the plugin through the \'Plugins\' screen in WordPress
-3. Go to the WooCommerce > Coupons page
+3. Go to Marketing > Coupons
 4. Create a coupon or visit an existing coupon
-5. Auto Apply settings are found on the General tab inside all WooCommerce coupons
+5. Auto Coupon options are found on individual WooCommerce coupon settings.
 
 == Screenshots ==
 1. Coupon Applied
@@ -31,6 +31,17 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 2.0.0 = * Line item name option in cart. Bug fix to minimum coupon quantity if not restricted to a product. Improvements to troubleshooting coupon min/max quantity. Reduction of js dependencies. Eliminated warnings for unset post vars.  Improved validation on coupon quantities.
+= 1.3.10 = * Bug fix for add-to-cart - including ajax and parameter based actions.
+= 1.3.7 = * If apply-via-url is attempted and no product is in cart, cache coupon and retry on next cart visit.
+= 1.3.6 = * Improved option descriptions in admin.
+= 1.3.5 = * Compatibility check for WC 4.8.
+= 1.3.3 = * Compatibility check for WC 4.7. Do not display quantity related offer or attempt to auto-apply coupon if an individual use coupon has already been auto applied.
+= 1.3.2 = * Compatibility check for WC 4.6
+= 1.3.1 = * Finely detailed troubleshooting mode, encompassing all existing coupons
+= 1.2.16 = * Compatibility with WC 4.5, bug fix for coupon expiration unixtime
+= 1.2.15 = * Compatibility with WP 5.5
+= 1.2.14 = * Improvements to settings interface
 = 1.2.12 = * Compatibility check for WC 4.3
 = 1.2.11 = * Accommodation for custom admin URL
 = 1.2.10 = * Compatibility check for WC 4.2
