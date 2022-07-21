@@ -3,17 +3,17 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: Richard Lerma Design & Development
-Version: 2.1.15
+Version: 2.1.17
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 3.5.0
-WC tested up to: 6.5
+WC tested up to: 6.7
 */
 
-global $wac_version; $wac_version='2.1.15';
+global $wac_version; $wac_version='2.1.17';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -100,12 +100,22 @@ function wac_is_coupon_valid($coupon_code,$dsp_err=0) {
   if(is_wp_error($status)) {if($dsp_err>0) return $status->get_error_message(); else return false;} else return true;
 }
 
-function wac_qty_in_cart($product_id) {
+function wac_qty_in_cart($prd_ids='',$exc_prds=array(),$cats=array(),$exc_cats=array()) {
   global $woocommerce;
   $qty=0;
-  $product_id=",$product_id,";
+  if(!empty($prd_ids)) $prd_ids=",$prd_ids,";
 	foreach($woocommerce->cart->get_cart() as $cart_item_keys=>$cart_item) {
-    if(wac_in_like(",{$cart_item['product_id']},",$product_id) || wac_in_like(",{$cart_item['variation_id']},",$product_id)) $qty=$qty+$cart_item['quantity'];
+    $prd_match=$cat_match=$cat_exc=0;
+    if(empty($prd_ids)) $prd_match=1;
+    if(empty($cats)) $cat_match=1;
+    if(!empty($exc_prds)) if(in_array($cart_item['product_id'],$exc_prds)) continue;
+    if($prd_match<1) if(wac_in_like(",{$cart_item['product_id']},",$prd_ids) || wac_in_like(",{$cart_item['variation_id']},",$prd_ids)) $prd_match=1;
+    if(!empty($exc_cats) || !empty($cats)) {
+      $prd_cats=wc_get_product_term_ids($cart_item['product_id'],'product_cat');
+      if(!empty($exc_cats)) {foreach($exc_cats as $exc_cat) if(in_array($exc_cat,$prd_cats)) $cat_exc=1;} if($cat_exc>0) continue;
+      if(!empty($cats)) foreach($cats as $cat) if(in_array($cat,$prd_cats)) $cat_match=1;
+    }
+    if($prd_match>0 && $cat_match>0) $qty=$qty+$cart_item['quantity'];
   }
   return $qty;
 }
@@ -139,7 +149,9 @@ function wac_apply_coupons() {
       FROM (
       SELECT p.ID post_id,post_title coupon_code 
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='product_ids' LIMIT 1)product_ids
-      ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='product_categories')category
+      ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='exclude_product_ids')exc_prds
+      ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='product_categories')cats
+      ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='exclude_product_categories')exc_cats
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='individual_use' LIMIT 1)individual
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='coupon_amount' LIMIT 1)coupon_amount
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_min_qty' LIMIT 1)min_qty
@@ -167,7 +179,7 @@ function wac_apply_coupons() {
     $valid=1;
     $coupon_code=ucwords($c->coupon_code);
     $reason=$individual_use=$apply_type='';
-    if($c->product_ids>0) $qty_in_cart=wac_qty_in_cart($c->product_ids); else $qty_in_cart=$cart_qty;
+    if($c->product_ids>0 || !empty($c->cats) || !empty($c->exc_cats)) $qty_in_cart=wac_qty_in_cart($c->product_ids,unserialize($c->exc_prds),unserialize($c->cats),unserialize($c->exc_cats)); else $qty_in_cart=$cart_qty;
 
     $wc_qty_ntf=unserialize($c->qty_ntf);
     if(empty($wc_qty_ntf)) $wc_qty_ntf=array(1,-1);
@@ -197,8 +209,8 @@ function wac_apply_coupons() {
         }
       }
       
-      if(empty($item) && !empty($c->category)) { // Cat Restrict
-        $p_cat=unserialize($c->category);
+      if(empty($item) && !empty($c->cats)) { // Cat Restrict
+        $p_cat=unserialize($c->cats);
         $cat_ct=count($p_cat);
         $i=1;
         foreach($p_cat as $cat) {
