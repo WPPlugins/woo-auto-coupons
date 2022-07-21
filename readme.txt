@@ -1,9 +1,11 @@
 === Auto Coupons for WooCommerce ===
 Contributors: rermis
 Tags: woocommerce, coupons, auto apply, quantity, discount
+License: GPLv3 or later
+License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
-Tested up to: 5.6
-Stable tag: 2.0.0
+Tested up to: 6.0
+Stable tag: 2.1.15
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -31,6 +33,27 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 2.1.15 = * Refined caching behavior for manually removed auto-applied coupons vs auto applied coupons that do not qualify.
+= 2.1.14 = * WC tested up 6.4. Added contraints before converted dates from unix.
+= 2.1.11 = * WP tested up to: 5.9, WC 6.2
+= 2.1.9 = * WC tested up to: 6.1
+= 2.1.7 = * Delete removed coupon cache when coupon no longer qualifies. Cache a coupon when manually removed and still valid.
+= 2.1.6 = * Improved checks for cart page
+= 2.1.5 = * WC tested up to: 5.9
+= 2.1.3 = * WC tested up to: 5.7
+= 2.1.2 = * Removed sessions for compatibility with block editors. Added caching via wac_sess().
+= 2.1 = * Allow manual removal of auto-applied coupon code, and cache preference.
+= 2.0.16 = * Compatibility with WP 5.8.
+= 2.0.15 = * Compatibility with WC 5.5.
+= 2.0.12 = * Fixed bug when counting cart quantities.
+= 2.0.9 = * Compatibility with WC 5.2.
+= 2.0.8 = * Compatibility check for WP 5.7, WC 5.1.
+= 2.0.7 = * Added comma separated product or category names to min quantity requirement verbiage (if specified).
+= 2.0.6 = * Compatibility check for WC 5.0.
+= 2.0.5 = * Only show quantity related notifications in cart.
+= 2.0.3 = * Compatibility check for WC 4.9.
+= 2.0.2 = * Consolidate all styling into one function. Bug fix for echo on line 196.
+= 2.0.1 = * Improvement: Add option to disable cart notifications (e.g. if quantity in cart is less than min quantity of auto-apply coupon).
 = 2.0.0 = * Line item name option in cart. Bug fix to minimum coupon quantity if not restricted to a product. Improvements to troubleshooting coupon min/max quantity. Reduction of js dependencies. Eliminated warnings for unset post vars.  Improved validation on coupon quantities.
 = 1.3.10 = * Bug fix for add-to-cart - including ajax and parameter based actions.
 = 1.3.7 = * If apply-via-url is attempted and no product is in cart, cache coupon and retry on next cart visit.
@@ -72,7 +95,7 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 This plugin works with an unlimited number of coupons.
 
 = Why isn't my coupon auto-applying? =
-The coupon will apply only when conditions are met.  This includes conditions in the WooCommerce coupon settings under Usage Restriction and Usage Limits.  For instance, the coupon expiration date (if set) must be in the future.
+The coupon will apply only when conditions are met.  This includes conditions in the WooCommerce coupon settings under Usage Restriction and Usage Limits.  For instance, the coupon expiration date (if set) must be in the future. If a previously auto-applied coupon is manually removed from the cart, it will not auto apply again unless another coupon has been added and removed.
 
 = How can I troubleshoot my coupons? =
 To troubleshoot, you must be logged in as an administrator.  Visit the cart page and add /?troubleshoot to the URL in the address bar.  This will list all auto-apply coupons and the status.

@@ -3,20 +3,20 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: Richard Lerma Design & Development
-Version: 2.0.0
+Version: 2.1.15
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 3.5.0
-WC tested up to: 4.8
+WC tested up to: 6.5
 */
 
-global $wac_version; $wac_version='2.0.0';
+global $wac_version; $wac_version='2.1.15';
 if(!defined('ABSPATH')) exit;
 
-function wac_error() {file_put_contents(dirname(__file__).'/error_activation.txt', ob_get_contents());}
+function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
 if(defined('WP_DEBUG') && true===WP_DEBUG) add_action('activated_plugin','wac_error');
 
 function wac_adminMenu() {
@@ -87,6 +87,7 @@ function wac_in_like($n,$h) {
 
 // Path Comparison
 function wac_is_path($pages) {
+  if(function_exists('is_cart')) if(stripos($pages,'/cart')!==false) if(is_cart()) return true;
   $page=strtolower($_SERVER['REQUEST_URI']);
   return wac_in_like($page,$pages);
 }
@@ -101,10 +102,10 @@ function wac_is_coupon_valid($coupon_code,$dsp_err=0) {
 
 function wac_qty_in_cart($product_id) {
   global $woocommerce;
-  $cart=$woocommerce->cart;
   $qty=0;
-  foreach($cart->cart_contents as $cart_item_key=>$cart_item) {
-    if(wac_in_like($cart_item['product_id'],$product_id) || wac_in_like($cart_item['variation_id'],$product_id)) $qty=$qty+$cart_item['quantity'];
+  $product_id=",$product_id,";
+	foreach($woocommerce->cart->get_cart() as $cart_item_keys=>$cart_item) {
+    if(wac_in_like(",{$cart_item['product_id']},",$product_id) || wac_in_like(",{$cart_item['variation_id']},",$product_id)) $qty=$qty+$cart_item['quantity'];
   }
   return $qty;
 }
@@ -131,21 +132,24 @@ function wac_apply_coupons() {
     $req.=" AND IFNULL(NULLIF(FROM_UNIXTIME(x.meta_value),''),NOW())>=NOW()";
     $req2.=" WHERE(individual='yes' OR apply IS NOT NULL)";
   }
-
+    
   $coupons=wac_r("
-    SELECT * FROM (
-      SELECT post_title coupon_code 
+    SELECT *
+    -- ,(SELECT GROUP_CONCAT(DISTINCT post_title) FROM wp_posts WHERE FIND_IN_SET(ID,product_ids)>0)product
+      FROM (
+      SELECT p.ID post_id,post_title coupon_code 
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='product_ids' LIMIT 1)product_ids
-      ,(SELECT post_title FROM wp_posts WHERE ID IN (SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='product_ids') LIMIT 1)product
+      ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='product_categories')category
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='individual_use' LIMIT 1)individual
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='coupon_amount' LIMIT 1)coupon_amount
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_min_qty' LIMIT 1)min_qty
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_max_qty' LIMIT 1)max_qty
+      ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_qty_ntf' LIMIT 1)qty_ntf
       ,(SELECT meta_key FROM wp_postmeta WHERE post_id=p.ID AND meta_key LIKE '$meta' AND meta_value='yes' LIMIT 1)apply
-      ,DATE_FORMAT(FROM_UNIXTIME(meta_value),'%m-%d-%Y')exp_date
-      ,CASE WHEN FROM_UNIXTIME(meta_value)<NOW() THEN 1 ELSE 0 END exp
+      ,DATE_FORMAT(FROM_UNIXTIME(x.meta_value),'%m-%d-%Y')exp_date
+      ,CASE WHEN FROM_UNIXTIME(x.meta_value)<NOW() THEN 1 ELSE 0 END exp
       FROM wp_posts p
-      LEFT JOIN wp_postmeta x ON x.post_id=p.ID AND x.meta_key='date_expires'
+      LEFT JOIN wp_postmeta x ON x.post_id=p.ID AND x.meta_key='date_expires' AND LENGTH(x.meta_value)=10 AND x.meta_value REGEXP '[0-9]'
       WHERE post_type='shop_coupon'
       AND post_status='publish'
       $req
@@ -154,7 +158,7 @@ function wac_apply_coupons() {
     ORDER BY exp,individual DESC,CAST(coupon_amount AS SIGNED) DESC;");
   if(!$coupons) return; 
 
-  
+  $user_removed_coupon=wac_get_removed_coupon();
   foreach($cart->cart_contents as $cart_item_key=>$cart_item) $cart_items++;
 
   $coupon_codes[]='';
@@ -165,17 +169,53 @@ function wac_apply_coupons() {
     $reason=$individual_use=$apply_type='';
     if($c->product_ids>0) $qty_in_cart=wac_qty_in_cart($c->product_ids); else $qty_in_cart=$cart_qty;
 
+    $wc_qty_ntf=unserialize($c->qty_ntf);
+    if(empty($wc_qty_ntf)) $wc_qty_ntf=array(1,-1);
+    $wc_min_ntf=$wc_qty_ntf[0];
+    $wc_max_ntf=$wc_qty_ntf[1];
+    
     if($c->individual=='yes') $individual_use='[Individual Use]';
-    if(!empty($auto_apply_indv)) {$valid=0; $reason.=" Individual use coupon [$auto_apply_indv] has already been applied.";}
-    if($c->exp>0 && $trb>0) {$valid=0; $reason.=" Expired {$c->exp_date}.";}
-    if(!empty($c->product_ids) && $qty_in_cart<1 && empty($coupon)) {if($trb>0) {$valid=0; $reason.=' No qualifying cart items.';} else continue;}
+    if($user_removed_coupon==strtolower($coupon_code)) $valid=wac_is_coupon_valid($coupon_code);
+
+    if(!empty($auto_apply_indv)) {$valid=0; $reason.=" Individual use coupon [$auto_apply_indv] has already been applied."; if($trb<1) continue;}
+    if($c->exp>0) {$valid=0; $reason.=" Expired {$c->exp_date}."; if($trb<1) continue;}
+    if(!empty($c->product_ids) && $qty_in_cart<1 && empty($coupon)) {$valid=0; $reason.=' No qualifying cart items.'; if($trb<1) continue;}
     if(wac_in(strtolower($coupon_code),$cart->applied_coupons)) $applied=1; else $applied=0;
-    if($cart_items==0 && empty($coupon)) {$valid=0; $reason.=' No Items in Cart.';}
+    if($cart_items==0 && empty($coupon)) {$valid=0; $reason.=' No Items in Cart.'; if($trb<1) continue;}
 
     if($valid>0 && ($c->min_qty>0 || $c->max_qty>0)) { // Check Qty
-      if(empty($c->product)) $item_name='item'; else $item_name=$c->product;
-      if($c->min_qty>0 && $qty_in_cart<$c->min_qty) {$valid=0; if($trb>0) $reason.=" Min $item_name quantity: {$c->min_qty}. Quantity in cart: $qty_in_cart."; else echo "<div class='woocommerce-message wac'><i class='fas fa-sort-amount-up'></i> Add ".floatval($c->min_qty-$qty_in_cart)." more $item_name to qualify for a discount.</div>";}
-      if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {$valid=0; if($trb>0) $reason.=" Max $item_name quantity: {$c->max_qty}. Quantity in cart: $qty_in_cart."; else echo "<div class='woocommerce-message wac'><i class='fas fa-sort-amount-down'></i> Reduce $item_name quantity to ".$c->max_qty." to qualify for a discount.</div>";}
+      $item='';
+
+      if(!empty($c->product_ids)) { // Prd Restrict
+        $prd_ids=explode(",",$c->product_ids);
+        $prd_ct=count($prd_ids);
+        $i=1;
+        foreach($prd_ids as $prd) {
+          if(!empty($item)) if($i==$prd_ct) $item.=' or '; else  $item.=', ';
+          $item.=get_the_title($prd);
+          $i++;
+        }
+      }
+      
+      if(empty($item) && !empty($c->category)) { // Cat Restrict
+        $p_cat=unserialize($c->category);
+        $cat_ct=count($p_cat);
+        $i=1;
+        foreach($p_cat as $cat) {
+          if(!empty($item)) if($i==$cat_ct) $item.=' or '; else  $item.=', ';
+          $item.=get_term($cat)->name;
+          $i++;
+        }
+      }
+
+      if(empty($item)) $item='item';
+      if($c->min_qty>0 && $qty_in_cart<$c->min_qty) {$valid=0; $reason.=" Min $item quantity: {$c->min_qty}. Quantity in cart: $qty_in_cart."; if($wc_min_ntf>0 && wac_is_path('/cart')!==false) echo "<div class='woocommerce-message wac'><i class='fas fa-sort-amount-up'></i> Add ".floatval($c->min_qty-$qty_in_cart)." more $item to qualify for a discount.</div>";}
+      if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {$valid=0; $reason.=" Max $item quantity: {$c->max_qty}. Quantity in cart: $qty_in_cart."; if($wc_max_ntf>0 && wac_is_path('/cart')!==false) echo "<div class='woocommerce-message wac'><i class='fas fa-sort-amount-down'></i> Reduce $item quantity to ".$c->max_qty." to qualify for a discount.</div>";}
+    }
+    
+    if($user_removed_coupon==strtolower($coupon_code)) {
+      if($valid>0) {$reason.=" Manually removed from the cart."; if($trb<1) continue;}
+      if($valid<1) wac_cache_coupon(); // uncache coupon if invalid
     }
 
     if($valid>0) $valid=wac_is_coupon_valid($coupon_code);
@@ -187,7 +227,6 @@ function wac_apply_coupons() {
       if($c->apply=='_wc_auto_apply') {
         $apply_type=' Auto-'; 
         if(!empty($individual_use)) $auto_apply_indv=$coupon_code; 
-        if(wac_is_path('ajax,add-to-cart')===false) {?><style>.cart-discount.coupon-<?php echo strtolower(str_replace(' ','-',$coupon_code));?> .woocommerce-remove-coupon{display:none!important}</style><?php }
         array_push($coupon_codes,$coupon_code); // Style line item
       }
       if($trb>0) echo "<div class='woocommerce-message wac trb'><i class='fas fa-check-circle'></i> $coupon_code - {$apply_type}Applied successfully $individual_use</div>";
@@ -198,29 +237,52 @@ function wac_apply_coupons() {
     }
 
     if($valid==0) {
-      if($applied) $woocommerce->cart->remove_coupon($coupon_code); // Remove From Cart
+      if($applied && stripos($reason,'Manual')===false) $woocommerce->cart->remove_coupon($coupon_code); // Remove From Cart
       if(!$applied && $trb>0) {
         if(empty($reason)) $reason=wac_is_coupon_valid($coupon_code,1);
         echo "<div class='woocommerce-message wac trb'><i class='fas fa-exclamation-triangle'></i> $coupon_code -$reason</div>";
       }
     }
 
-  } 
+  }
   if(wac_is_path('ajax')===false) add_action('wp_footer','wac_style_coupons');
 }
 
 add_action('woocommerce_add_to_cart','wac_apply_coupons'); // Product
 add_action('woocommerce_before_checkout_form','wac_apply_coupons'); // Cart
 add_action('woocommerce_before_cart','wac_apply_coupons'); // Checkout
+
 if(isset($_GET['coupon'])) add_action('template_redirect','wac_apply_coupons'); // URL Apply
 
+function wac_cart_coupon() {if(!isset($_POST['coupon_code'])) return; $coupon=$_POST['coupon_code'];$user_removed_coupon=wac_get_removed_coupon(); if($user_removed_coupon==strtolower($coupon)) wac_cache_coupon();}
+if(isset($_POST['coupon_code'])) wac_cart_coupon();  // WC Apply
 
-function wac_style_coupons() { 
+// WC Session Removed Coupon
+function wac_sess() {
+  if(!isset($_SERVER['HTTP_COOKIE'])) return;
+  return sanitize_text_field(explode(';',$_SERVER['HTTP_COOKIE'])[0]);
+}
+
+function wac_cache_coupon($coupon='') {
+  $sess=wac_sess();
+  if(empty($sess)) return;
+  if(empty($coupon)) delete_transient("wac_rc_$sess");
+  elseif(wac_is_path('remove_coupon')) set_transient("wac_rc_$sess",strtolower($coupon),86400);
+}
+add_action('woocommerce_removed_coupon','wac_cache_coupon',10,1); // WC Remove
+
+function wac_get_removed_coupon() {
+  $sess=wac_sess();
+  if(!empty($sess)) return get_transient("wac_rc_$sess");
+}
+
+function wac_style_coupons() {
   global $coupon_codes;
   if(empty($coupon_codes)) return;
   foreach($coupon_codes as $coupon_code) {
     $p=wac_r("
       SELECT post_title coupon_code, p.meta_value prefix
+      ,(SELECT 1 FROM wp_postmeta WHERE post_id=c.ID AND meta_key='_wc_auto_apply' AND meta_value='yes' LIMIT 1)auto_apply
       FROM wp_posts c
       JOIN wp_postmeta p ON p.post_id=c.ID AND p.meta_key='_wc_prefix'
       WHERE post_type='shop_coupon'
@@ -232,6 +294,7 @@ function wac_style_coupons() {
     if($p) {
       $prefix=$p[0]->prefix;
       if($prefix!=='Coupon:') { ?><script type='text/javascript'>setTimeout(function(){wac_style_cpn(<?php echo "'$prefix','$coupon_code'";?>);},500);</script><?php }
+      if($p[0]->auto_apply>0) {?><style>.cart-discount.coupon-<?php echo $coupon_code;?> .woocommerce-remove-coupon{display:none!important}</style><?php }
     }
   } ?>
   <style>
@@ -244,7 +307,6 @@ function wac_style_coupons() {
     .woocommerce .wac.trb .fa-check-circle{color:#77c777}
     .woocommerce-message.wac.trb{margin-bottom:1em;padding:1em}
     .woocommerce .cart-discount td[data-title],.woocommerce .cart-discount .amount{color:green}
-    .woocommerce .cart-discount th,.woocommerce .cart-discount td[data-title]:before{font-weight:normal}
     .woocommerce .cart-discount td:after,.woocommerce .cart-discount td[data-title]:after{content:"\00a0 \f14a";display:inline-block;font-family:'Font Awesome 5 Free';position:absolute;margin-top:-.5em;opacity:0;-webkit-transition:all 1s;transition:all 1s}
     .woocommerce .cart-discount td[data-title]:before{color:#6d6d6d;font-weight:normal;white-space:pre-wrap}
     .woocommerce .cart-discount.anm td:after{opacity:1;margin-left:-3em;color:green;font-size:2em}
@@ -263,15 +325,29 @@ function wac_style_coupons() {
 
 // WC Admin Coupon Quantity
 function wac_qty_add_coupon_field() {
+  $post_id=intval($_GET['post']);
+  $wc_qty_ntf=get_post_meta($post_id,'_wc_qty_ntf');
+  if(empty($wc_qty_ntf)) $wc_qty_ntf=array(array(1,-1));
+  $wc_min_ntf=$wc_qty_ntf[0][0];
+  $wc_max_ntf=$wc_qty_ntf[0][1];
+  $wc_min_ntf_check=$wc_max_ntf_check='';
+  if($wc_min_ntf>0) $wc_min_ntf_check='checked';
+  if($wc_max_ntf>0) $wc_max_ntf_check='checked';
   echo "<div class='options_group'>
     <p class='form-field' style='background:#0073aa;margin:1em 0 0'><label style='color:#fff;font-variant-caps:all-small-caps;font-size:1.3em'><span class='dashicons dashicons-admin-settings' style='vertical-align:text-top'></span> Auto Coupons</label></p>";
     woocommerce_wp_checkbox(array('id'=>'_wc_url_apply','label'=> __('Apply via URL','wc-url-apply'),'placeholder'=>'','description'=> __('This setting will apply coupon to qualifying carts upon visiting /?coupon=<span class=\'cname\'>COUPON_NAME</span>.<br><span class=\'wac_restr\'>&#9888; <i>If usage restrictions are present, product must be in cart when URL is visited.</i></span>','wc-url-apply')));
     woocommerce_wp_checkbox(array('id'=>'_wc_auto_apply','label'=> __('Auto Apply','wc-auto-apply'),'placeholder'=>'','desc_tip'=>'true','description'=> __('This setting will apply the coupon to ALL qualifying carts on the cart and checkout page.','wc-auto-apply')));
     woocommerce_wp_text_input(array('id'=>'_wc_prefix','label'=> __('Line Item Name','wc-prefix'),'placeholder'=>'Coupon:','desc_tip'=>'true','description'=> __('Enter a line item name to be shown before the coupon name in cart. e.g. Coupon: ','wc-prefix')));
   echo "<div class='_wc_qty'>";
-    woocommerce_wp_text_input(array('id'=>'_wc_min_qty','label'=> __('Min Product Quantity','wc-min-qty'),'placeholder'=>'Optional','desc_tip'=>'true','description'=> __('Set a minimum product quantity for this coupon. Enter a number, 1 or greater.','wc-min-qty')));
-    woocommerce_wp_text_input(array('id'=>'_wc_max_qty','label'=> __('Max Product Quantity','wc-max-qty'),'placeholder'=>'Optional','desc_tip'=>'true','description'=> __('Set a maximum quantity limit allowed per coupon. Enter a number, 1 or greater.','wc-max-qty')));
-  echo "</div>
+    woocommerce_wp_text_input(array('id'=>'_wc_min_qty','label'=> __('Min Cart Quantity','wc-min-qty'),'placeholder'=>'Optional','desc_tip'=>'true','description'=> __('Set a minimum product quantity for this coupon. Enter a number, 1 or greater.','wc-min-qty')));
+  echo "<p class='form-field ntf_group_field'><label>Min Notification</label><input type='checkbox' $wc_min_ntf_check onclick=\"wac_ntf('min',this.checked);\"> Display notification when quantity in cart is less than min quantity of coupon.</p><div class='max_group'>";
+    woocommerce_wp_text_input(array('id'=>'_wc_max_qty','label'=> __('Max Cart Quantity','wc-max-qty'),'placeholder'=>'Optional','desc_tip'=>'true','description'=> __('Set a maximum quantity limit allowed per coupon. Enter a number, 1 or greater.','wc-max-qty')));
+  echo "<p class='form-field ntf_group_field'><label>Max Notification</label><input type='checkbox' $wc_max_ntf_check onclick=\"wac_ntf('max',this.checked);\"> Display notification when quantity in cart is more than max quantity of coupon.</p>
+
+          <input type='hidden' name='_wc_qty_ntf[]' id='wc_min_ntf' value='$wc_min_ntf'>
+          <input type='hidden' name='_wc_qty_ntf[]' id='wc_max_ntf' value='$wc_max_ntf'>
+        </div>
+      </div>
     </div>
     <datalist id='wc_prefix'>
       <option>Coupon:</option>
@@ -281,11 +357,18 @@ function wac_qty_add_coupon_field() {
       <option>Sale:</option>
     </datalist>
     <style>
-      .woocommerce_options_panel p._wc_url_apply_field,.woocommerce_options_panel p._wc_prefix_field{background:#f8f8f8;padding-top:1em!important;padding-bottom:1em!important;margin-top:0}
+      .woocommerce_options_panel p._wc_url_apply_field,.woocommerce_options_panel p._wc_prefix_field,.woocommerce_options_panel p._wc_max_qty_field,div.max_group{background:#f8f8f8;padding-top:1em!important;padding-bottom:1em!important;margin-top:0}
+      .woocommerce_options_panel p._wc_min_qty_field,.woocommerce_options_panel p._wc_max_qty_field{padding-bottom:0!important}
+      .woocommerce_options_panel p.ntf_group_field{padding-top:0!important}
       #_wc_prefix{float:left;width:50%}
       .wac_restr{color:#0073ab;font-size:.9em}
     </style>
     <script type='text/javascript'>
+      function wac_ntf(field,checked) {
+        var i=document.getElementById('wc_'+field+'_ntf');
+        if(checked>0) i.value=1; else i.value=-1;
+      }
+      
       function wac_cname() {
         var ctitle=document.getElementById('title').value;
         var cname=document.getElementsByClassName('cname');
@@ -376,5 +459,9 @@ function wac_qty_save_coupon($post_id,$coupon){
   $new_max=intval($_POST['_wc_max_qty']);
   if($new_max==0) $new_max='';
   if($val_max!=$new_max)update_post_meta($post_id,'_wc_max_qty',$new_max);
+  
+  $val_ntf=get_post_meta($post_id,'_wc_qty_ntf',true);
+  $new_ntf=array_map('sanitize_text_field',$_POST['_wc_qty_ntf']);
+  if($val_ntf!=$new_ntf)update_post_meta($post_id,'_wc_qty_ntf',$new_ntf);
 }
 add_action('woocommerce_coupon_options_save','wac_qty_save_coupon',10,2);
