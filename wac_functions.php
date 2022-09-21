@@ -3,17 +3,17 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: Richard Lerma Design & Development
-Version: 2.1.18
+Version: 2.1.19
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 3.5.0
-WC tested up to: 6.7
+WC tested up to: 6.9
 */
 
-global $wac_version; $wac_version='2.1.18';
+global $wac_version; $wac_version='2.1.19';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -126,7 +126,8 @@ function wac_apply_coupons() {
   $meta='_wc_%_apply';
   $cart_ip=sanitize_text_field($_SERVER['REMOTE_ADDR']);
   global $woocommerce,$coupon_codes;
-  $cart=$woocommerce->cart; //print_r($cart);
+  $cart=$woocommerce->cart; 
+  //if(current_user_can('administrator')) print_r($cart);
   $cart_items=$auto_apply_indv=0;
   $cart_qty=$woocommerce->cart->get_cart_contents_count();
 
@@ -154,9 +155,12 @@ function wac_apply_coupons() {
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='exclude_product_categories')exc_cats
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='individual_use' LIMIT 1)individual
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='coupon_amount' LIMIT 1)coupon_amount
+      ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='customer_email' LIMIT 1)c_email
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_min_qty' LIMIT 1)min_qty
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_max_qty' LIMIT 1)max_qty
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_qty_ntf' LIMIT 1)qty_ntf
+      ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_min_qty_ntf' LIMIT 1)min_qty_ntf
+      ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_max_qty_ntf' LIMIT 1)max_qty_ntf
       ,(SELECT meta_key FROM wp_postmeta WHERE post_id=p.ID AND meta_key LIKE '$meta' AND meta_value='yes' LIMIT 1)apply
       ,DATE_FORMAT(FROM_UNIXTIME(x.meta_value),'%m-%d-%Y')exp_date
       ,CASE WHEN FROM_UNIXTIME(x.meta_value)<NOW() THEN 1 ELSE 0 END exp
@@ -221,8 +225,28 @@ function wac_apply_coupons() {
       }
 
       if(empty($item)) $item='item';
-      if($c->min_qty>0 && $qty_in_cart<$c->min_qty) {$valid=0; $reason.=" Min $item quantity: {$c->min_qty}. Quantity in cart: $qty_in_cart."; if($wc_min_ntf>0 && wac_is_path('/cart')!==false) echo "<div class='woocommerce-message wac'><i class='fas fa-sort-amount-up'></i> Add ".floatval($c->min_qty-$qty_in_cart)." more $item to qualify for a discount.</div>";}
-      if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {$valid=0; $reason.=" Max $item quantity: {$c->max_qty}. Quantity in cart: $qty_in_cart."; if($wc_max_ntf>0 && wac_is_path('/cart')!==false) echo "<div class='woocommerce-message wac'><i class='fas fa-sort-amount-down'></i> Reduce $item quantity to ".$c->max_qty." to qualify for a discount.</div>";}
+      
+      if($c->min_qty>0 && $qty_in_cart<$c->min_qty) {
+        $valid=0; $reason.=" Min $item quantity: {$c->min_qty}. Quantity in cart: $qty_in_cart.";
+        if($wc_min_ntf>0 && wac_is_path('/cart')!==false) {
+          if(empty($c->min_qty_ntf)) $ntf="Add {Qty Diff} more {Product} to qualify for a discount.";
+          $ntf=str_ireplace('{Product}',$item,$ntf);
+          $ntf=str_ireplace('{Min Qty}',$c->min_qty,$ntf);
+          $ntf=str_ireplace('{Qty Diff}',floatval($c->min_qty-$qty_in_cart),$ntf);
+          echo "<div class='woocommerce-message wac'><i class='fas fa-sort-amount-up'></i> $ntf</div>";
+        }
+      }
+        
+      if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {
+        $valid=0; $reason.=" Max $item quantity: {$c->max_qty}. Quantity in cart: $qty_in_cart.";
+        if($wc_max_ntf>0 && wac_is_path('/cart')!==false) {
+          if(empty($c->max_qty_ntf)) $ntf="Reduce {Product} quantity to {Max Qty} to qualify for a discount.";
+          $ntf=str_ireplace('{Product}',$item,$ntf);
+          $ntf=str_ireplace('{Max Qty}',$c->max_qty,$ntf);
+          $ntf=str_ireplace('{Qty Diff}',floatval($qty_in_cart-$c->max_qty),$ntf);
+          echo "<div class='woocommerce-message wac'><i class='fas fa-sort-amount-down'></i> $ntf</div>";
+        }
+      }
     }
     
     if($user_removed_coupon==strtolower($coupon_code)) {
@@ -338,111 +362,140 @@ function wac_style_coupons() {
 // WC Admin Coupon Quantity
 function wac_qty_add_coupon_field() {
   $post_id=intval($_GET['post']);
+  
   $wc_qty_ntf=get_post_meta($post_id,'_wc_qty_ntf');
-  if(empty($wc_qty_ntf)) $wc_qty_ntf=array(array(1,-1));
+  if(empty($wc_qty_ntf)) $wc_qty_ntf=array(array(1,-1,''));
   $wc_min_ntf=$wc_qty_ntf[0][0];
   $wc_max_ntf=$wc_qty_ntf[0][1];
+  
   $wc_min_ntf_check=$wc_max_ntf_check='';
   if($wc_min_ntf>0) $wc_min_ntf_check='checked';
   if($wc_max_ntf>0) $wc_max_ntf_check='checked';
+  
   echo "<div class='options_group'>
     <p class='form-field' style='background:#0073aa;margin:1em 0 0'><label style='color:#fff;font-variant-caps:all-small-caps;font-size:1.3em'><span class='dashicons dashicons-admin-settings' style='vertical-align:text-top'></span> Auto Coupons</label></p>";
     woocommerce_wp_checkbox(array('id'=>'_wc_url_apply','label'=> __('Apply via URL','wc-url-apply'),'placeholder'=>'','description'=> __('This setting will apply coupon to qualifying carts upon visiting /?coupon=<span class=\'cname\'>COUPON_NAME</span>.<br><span class=\'wac_restr\'>&#9888; <i>If usage restrictions are present, product must be in cart when URL is visited.</i></span>','wc-url-apply')));
     woocommerce_wp_checkbox(array('id'=>'_wc_auto_apply','label'=> __('Auto Apply','wc-auto-apply'),'placeholder'=>'','desc_tip'=>'true','description'=> __('This setting will apply the coupon to ALL qualifying carts on the cart and checkout page.','wc-auto-apply')));
     woocommerce_wp_text_input(array('id'=>'_wc_prefix','label'=> __('Line Item Name','wc-prefix'),'placeholder'=>'Coupon:','desc_tip'=>'true','description'=> __('Enter a line item name to be shown before the coupon name in cart. e.g. Coupon: ','wc-prefix')));
+
+// Min Quantity
   echo "<div class='_wc_qty'>";
-    woocommerce_wp_text_input(array('id'=>'_wc_min_qty','label'=> __('Min Cart Quantity','wc-min-qty'),'placeholder'=>'Optional','desc_tip'=>'true','description'=> __('Set a minimum product quantity for this coupon. Enter a number, 1 or greater.','wc-min-qty')));
-  echo "<p class='form-field ntf_group_field'><label>Min Notification</label><input type='checkbox' $wc_min_ntf_check onclick=\"wac_ntf('min',this.checked);\"> Display notification when quantity in cart is less than min quantity of coupon.</p><div class='max_group'>";
-    woocommerce_wp_text_input(array('id'=>'_wc_max_qty','label'=> __('Max Cart Quantity','wc-max-qty'),'placeholder'=>'Optional','desc_tip'=>'true','description'=> __('Set a maximum quantity limit allowed per coupon. Enter a number, 1 or greater.','wc-max-qty')));
-  echo "<p class='form-field ntf_group_field'><label>Max Notification</label><input type='checkbox' $wc_max_ntf_check onclick=\"wac_ntf('max',this.checked);\"> Display notification when quantity in cart is more than max quantity of coupon.</p>
+    woocommerce_wp_text_input(array('id'=>'_wc_min_qty','class'=>'qty_input','label'=> __('Min Cart Quantity','wc-min-qty'),'placeholder'=>'Optional','desc_tip'=>'true','description'=> __('Set a minimum product quantity for this coupon. Enter a number, 1 or greater.','wc-min-qty')));
+  echo "<p class='form-field ntf_group_field'><input type='checkbox' $wc_min_ntf_check onclick=\"wac_ntf('min',this.checked);\"> Display a notification when quantity in cart is less than min quantity of coupon.</p><div id='min_qty_ntf'>";
+    woocommerce_wp_text_input(array('id'=>'_wc_min_qty_ntf','class'=>'txt_input','label'=> __('','wc-min-qty-ntf'),'placeholder'=>'Add {Qty Diff} more {Product} to qualify for a discount.','desc_tip'=>'true','description'=> __('Notification when quantity limit not satisfied. If blank will use the default notification.','wc-min-qty-ntf')));
+  echo "<p class='form-field min_qty_ntf_group_field'>&#8226; <b>Variables</b>: {Product} {Min Qty} {Qty Diff}<br>&#8226; <b>Default</b>: Add {Qty Diff} more {Product} to qualify for a discount.</p></div><div class='max_group'>";
+
+//Max Quantity
+    woocommerce_wp_text_input(array('id'=>'_wc_max_qty','class'=>'qty_input','label'=> __('Max Cart Quantity','wc-max-qty'),'placeholder'=>'Optional','desc_tip'=>'true','description'=> __('Set a maximum quantity limit allowed per coupon. Enter a number, 1 or greater.','wc-max-qty')));
+  echo "<p class='form-field ntf_group_field'><input type='checkbox' $wc_max_ntf_check onclick=\"wac_ntf('max',this.checked);\"> Display a notification when quantity in cart is more than max quantity of coupon.</p><div id='max_qty_ntf'>";
+    woocommerce_wp_text_input(array('id'=>'_wc_max_qty_ntf','class'=>'txt_input','label'=> __('','wc-max-qty-ntf'),'placeholder'=>'Reduce {Product} quantity to {Max Qty} to qualify for a discount.','desc_tip'=>'true','description'=> __('Notification when quantity limit exceeded. If blank will use the default notification.','wc-max-qty-ntf')));
+  echo "<p class='form-field max_qty_ntf_group_field'>&#8226; <b>Variables</b>: {Product} {Max Qty} {Qty Diff}<br>&#8226; <b>Default</b>: Reduce {Product} quantity to {Max Qty} to qualify for a discount.</p>
 
           <input type='hidden' name='_wc_qty_ntf[]' id='wc_min_ntf' value='$wc_min_ntf'>
           <input type='hidden' name='_wc_qty_ntf[]' id='wc_max_ntf' value='$wc_max_ntf'>
         </div>
       </div>
     </div>
-    <datalist id='wc_prefix'>
-      <option>Coupon:</option>
-      <option>Discount:</option>
-      <option>Promo:</option>
-      <option>Promotion:</option>
-      <option>Sale:</option>
-    </datalist>
-    <style>
-      .woocommerce_options_panel p._wc_url_apply_field,.woocommerce_options_panel p._wc_prefix_field,.woocommerce_options_panel p._wc_max_qty_field,div.max_group{background:#f8f8f8;padding-top:1em!important;padding-bottom:1em!important;margin-top:0}
-      .woocommerce_options_panel p._wc_min_qty_field,.woocommerce_options_panel p._wc_max_qty_field{padding-bottom:0!important}
-      .woocommerce_options_panel p.ntf_group_field{padding-top:0!important}
-      #_wc_prefix{float:left;width:50%}
-      .wac_restr{color:#0073ab;font-size:.9em}
-    </style>
-    <script type='text/javascript'>
-      function wac_ntf(field,checked) {
-        var i=document.getElementById('wc_'+field+'_ntf');
-        if(checked>0) i.value=1; else i.value=-1;
+  </div>
+  <datalist id='wc_prefix'>
+    <option>Coupon:</option>
+    <option>Discount:</option>
+    <option>Promo:</option>
+    <option>Promotion:</option>
+    <option>Sale:</option>
+  </datalist>
+  <style>
+    .woocommerce_options_panel p._wc_url_apply_field,.woocommerce_options_panel p._wc_prefix_field,.woocommerce_options_panel p._wc_max_qty_field,div.max_group{background:#f8f8f8;padding-top:1em!important;padding-bottom:1em!important;margin-top:0}
+    .woocommerce_options_panel p._wc_min_qty_field,.woocommerce_options_panel p._wc_max_qty_field{padding-bottom:0!important}
+    .woocommerce_options_panel p.ntf_group_field{padding-top:0!important}
+    #_wc_prefix{float:left;width:50%}
+    .wac_restr{color:#0073ab;font-size:.9em}
+    .woocommerce_options_panel p.form-field .qty_input{width:5em}
+    .woocommerce_options_panel p.form-field .txt_input{width:85%}
+    .woocommerce_options_panel p._wc_min_qty_ntf_field,.woocommerce_options_panel p._wc_max_qty_ntf_field{margin-bottom:0}
+    .woocommerce_options_panel p.min_qty_ntf_group_field,.woocommerce_options_panel p.max_qty_ntf_group_field{margin-top:0}
+  </style>
+  <script type='text/javascript'>
+    function wac_ntf(field,checked) {
+      var i=document.getElementById('wc_'+field+'_ntf');
+      var o=document.getElementById(field+'_qty_ntf');
+      if(checked>0) {
+        i.value=1;
+        o.style.display='block';
+      } else {
+        i.value=-1;
+        o.style.display='none';
       }
-      
-      function wac_cname() {
-        var ctitle=document.getElementById('title').value;
-        var cname=document.getElementsByClassName('cname');
-        if(ctitle.length>0) {for(var i=0; i<cname.length; i++) cname[i].innerHTML=ctitle;}
+    }
+    
+    function wac_cname() {
+      var ctitle=document.getElementById('title').value;
+      var cname=document.getElementsByClassName('cname');
+      if(ctitle.length>0) {for(var i=0; i<cname.length; i++) cname[i].innerHTML=ctitle;}
+    }
+    wac_cname();
+    
+    function wac_dsp_options() {
+      wcua=document.getElementById('_wc_url_apply');
+      wcaa=document.getElementById('_wc_auto_apply');
+      wcmn=document.getElementById('_wc_min_qty');
+      wcmx=document.getElementById('_wc_max_qty');
+      mnn=document.getElementById('wc_min_ntf');
+      mxn=document.getElementById('wc_max_ntf');
+      mnq=document.getElementById('min_qty_ntf');
+      mxq=document.getElementById('max_qty_ntf');
+      if(mnn.value<1) mnq.style.display='none';
+      if(mxn.value<1) mxq.style.display='none';
+      if(wcmn.value>0) tmn=wcmn.value;
+      if(wcmx.value>0) tmx=wcmx.value;
+      if(wcaa.checked) {
+        document.getElementsByClassName('_wc_qty')[0].style.visibility='visible';
+        if(typeof tmn!=='undefined') wcmn.value=tmn;
+        if(typeof tmx!=='undefined') wcmx.value=tmx;
+        if(wcmn.value>0 && wcmx.value && parseInt(wcmn.value)>parseInt(wcmx.value)) alert('Min quantity must be less than max quantity.');
+      } else {
+        wcmn.value=wcmx.value='';
+        document.getElementsByClassName('_wc_qty')[0].style.visibility='hidden';
       }
-      wac_cname();
-      
-      function wac_dsp_options() {
-        wcua=document.getElementById('_wc_url_apply');
-        wcaa=document.getElementById('_wc_auto_apply');
-        wcmn=document.getElementById('_wc_min_qty');
-        wcmx=document.getElementById('_wc_max_qty');
-        if(wcmn.value>0) tmn=wcmn.value;
-        if(wcmx.value>0) tmx=wcmx.value;
-        if(wcaa.checked) {
-          document.getElementsByClassName('_wc_qty')[0].style.visibility='visible';
-          if(typeof tmn!=='undefined') wcmn.value=tmn;
-          if(typeof tmx!=='undefined') wcmx.value=tmx;
-          if(wcmn.value>0 && wcmx.value && parseInt(wcmn.value)>parseInt(wcmx.value)) alert('Min quantity must be less than max quantity.');
-        } else {
-          wcmn.value=wcmx.value='';
-          document.getElementsByClassName('_wc_qty')[0].style.visibility='hidden';
-        }
-        if(wcua.checked || wcaa.checked) {
-          document.getElementsByClassName('_wc_prefix_field')[0].style.visibility='visible';
-          document.getElementById('_wc_prefix').setAttribute('list','wc_prefix');
-          document.getElementById('_wc_prefix').setAttribute('type','search');
-        }
-        else document.getElementsByClassName('_wc_prefix_field')[0].style.visibility='hidden';
+      if(wcua.checked || wcaa.checked) {
+        document.getElementsByClassName('_wc_prefix_field')[0].style.visibility='visible';
+        document.getElementById('_wc_prefix').setAttribute('list','wc_prefix');
+        document.getElementById('_wc_prefix').setAttribute('type','search');
       }
-      wac_dsp_options();
-      
-      function wac_val_qty() {
-        wcmn=document.getElementById('_wc_min_qty');
-        wcmx=document.getElementById('_wc_max_qty');
-        if(wcmn.value>0 && wcmx.value && parseInt(wcmn.value)>parseInt(wcmx.value)) {
-          alert('Min quantity must be less than max quantity.');
-          wcmn.style.borderColor='red';
-        } else wcmn.style.borderColor='';
-      }
+      else document.getElementsByClassName('_wc_prefix_field')[0].style.visibility='hidden';
+    }
+    wac_dsp_options();
+    
+    function wac_val_qty() {
+      wcmn=document.getElementById('_wc_min_qty');
+      wcmx=document.getElementById('_wc_max_qty');
+      if(wcmn.value>0 && wcmx.value && parseInt(wcmn.value)>parseInt(wcmx.value)) {
+        alert('Min quantity must be less than max quantity.');
+        wcmn.style.borderColor='red';
+      } else wcmn.style.borderColor='';
+    }
 
-      function wac_activate(wac_id) {
-        cpn=document.getElementById('title').value;
-        expiry=document.getElementById('expiry_date');
-        var todayDate=new Date().toISOString().slice(0,10);
-        if(expiry.value.length>0 && expiry.value<=todayDate){alert('This coupon expired on '+expiry.value+' and it cannot be auto-applied.');expiry.focus();return false;}
-        if(wac_id=='_wc_auto_apply')alert('This setting will apply the '+cpn+' coupon to ALL qualifying carts on the cart and checkout page.');
-        if(wac_id=='_wc_url_apply')alert('This setting will apply the coupon to qualifying carts upon visiting:\\n/?coupon='+cpn+'.');
-        return true;
-      }
-      
-      document.getElementById('title').onchange=function(){wac_cname();};
-      document.getElementById('titlewrap').onclick=function(){wac_cname();};
-      document.getElementById('_wc_min_qty').setAttribute('pattern','[0-9 ]{0,9}');
-      document.getElementById('_wc_max_qty').setAttribute('pattern','[0-9 ]{0,9}');
-      document.getElementById('_wc_min_qty').setAttribute('title','Min quantity (number only)');
-      document.getElementById('_wc_max_qty').setAttribute('title','Max quantity (number only)');
-      document.getElementById('_wc_min_qty').onchange=function(){wac_val_qty();};
-      document.getElementById('_wc_max_qty').onchange=function(){wac_val_qty();};
-      document.getElementById('_wc_auto_apply').onclick=function(){if(this.checked)if(!wac_activate(this.id))this.checked=false;wac_dsp_options();}
-      document.getElementById('_wc_url_apply').onclick=function() {if(this.checked)if(!wac_activate(this.id))this.checked=false;wac_dsp_options();}
-    </script>
+    function wac_activate(wac_id) {
+      cpn=document.getElementById('title').value;
+      expiry=document.getElementById('expiry_date');
+      var todayDate=new Date().toISOString().slice(0,10);
+      if(expiry.value.length>0 && expiry.value<=todayDate){alert('This coupon expired on '+expiry.value+' and it cannot be auto-applied.');expiry.focus();return false;}
+      if(wac_id=='_wc_auto_apply')alert('This setting will apply the '+cpn+' coupon to ALL qualifying carts on the cart and checkout page.');
+      if(wac_id=='_wc_url_apply')alert('This setting will apply the coupon to qualifying carts upon visiting:\\n/?coupon='+cpn+'.');
+      return true;
+    }
+    
+    document.getElementById('title').onchange=function(){wac_cname();};
+    document.getElementById('titlewrap').onclick=function(){wac_cname();};
+    document.getElementById('_wc_min_qty').setAttribute('pattern','[0-9 ]{0,9}');
+    document.getElementById('_wc_max_qty').setAttribute('pattern','[0-9 ]{0,9}');
+    document.getElementById('_wc_min_qty').setAttribute('title','Min quantity (number only)');
+    document.getElementById('_wc_max_qty').setAttribute('title','Max quantity (number only)');
+    document.getElementById('_wc_min_qty').onchange=function(){wac_val_qty();};
+    document.getElementById('_wc_max_qty').onchange=function(){wac_val_qty();};
+    document.getElementById('_wc_auto_apply').onclick=function(){if(this.checked)if(!wac_activate(this.id))this.checked=false;wac_dsp_options();}
+    document.getElementById('_wc_url_apply').onclick=function() {if(this.checked)if(!wac_activate(this.id))this.checked=false;wac_dsp_options();}
+  </script>
   ";
 }
 add_action('woocommerce_coupon_options','wac_qty_add_coupon_field');
@@ -471,6 +524,16 @@ function wac_qty_save_coupon($post_id,$coupon){
   $new_max=intval($_POST['_wc_max_qty']);
   if($new_max==0) $new_max='';
   if($val_max!=$new_max)update_post_meta($post_id,'_wc_max_qty',$new_max);
+
+  $val_min_qty_ntf=trim(get_post_meta($post_id,'_wc_min_qty_ntf',true));
+  $new_min_qty_ntf=sanitize_text_field($_POST['_wc_min_qty_ntf']);
+  if($new_min_qty_ntf==0) $new_min_qty_ntf='';
+  if($val_min_qty_ntf!=$new_min_qty_ntf)update_post_meta($post_id,'_wc_min_qty_ntf',$new_min_qty_ntf);
+  
+  $val_max_qty_ntf=trim(get_post_meta($post_id,'_wc_max_qty_ntf',true));
+  $new_max_qty_ntf=sanitize_text_field($_POST['_wc_max_qty_ntf']);
+  if($new_max_qty_ntf==0) $new_max_qty_ntf='';
+  if($val_max_qty_ntf!=$new_max_qty_ntf)update_post_meta($post_id,'_wc_max_qty_ntf',$new_max_qty_ntf);
   
   $val_ntf=get_post_meta($post_id,'_wc_qty_ntf',true);
   $new_ntf=array_map('sanitize_text_field',$_POST['_wc_qty_ntf']);
