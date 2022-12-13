@@ -3,17 +3,17 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: Richard Lerma Design & Development
-Version: 2.1.19
+Version: 2.2.0
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 3.5.0
-WC tested up to: 6.9
+WC tested up to: 7.0
 */
 
-global $wac_version; $wac_version='2.1.19';
+global $wac_version; $wac_version='2.2.0';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -229,7 +229,7 @@ function wac_apply_coupons() {
       if($c->min_qty>0 && $qty_in_cart<$c->min_qty) {
         $valid=0; $reason.=" Min $item quantity: {$c->min_qty}. Quantity in cart: $qty_in_cart.";
         if($wc_min_ntf>0 && wac_is_path('/cart')!==false) {
-          if(empty($c->min_qty_ntf)) $ntf="Add {Qty Diff} more {Product} to qualify for a discount.";
+          if(empty($c->min_qty_ntf)) $ntf="Add {Qty Diff} more {Product} to qualify for a discount."; else $ntf=$c->min_qty_ntf;
           $ntf=str_ireplace('{Product}',$item,$ntf);
           $ntf=str_ireplace('{Min Qty}',$c->min_qty,$ntf);
           $ntf=str_ireplace('{Qty Diff}',floatval($c->min_qty-$qty_in_cart),$ntf);
@@ -240,7 +240,7 @@ function wac_apply_coupons() {
       if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {
         $valid=0; $reason.=" Max $item quantity: {$c->max_qty}. Quantity in cart: $qty_in_cart.";
         if($wc_max_ntf>0 && wac_is_path('/cart')!==false) {
-          if(empty($c->max_qty_ntf)) $ntf="Reduce {Product} quantity to {Max Qty} to qualify for a discount.";
+          if(empty($c->max_qty_ntf)) $ntf="Reduce {Product} quantity to {Max Qty} to qualify for a discount."; else $ntf=$c->max_qty_ntf;
           $ntf=str_ireplace('{Product}',$item,$ntf);
           $ntf=str_ireplace('{Max Qty}',$c->max_qty,$ntf);
           $ntf=str_ireplace('{Qty Diff}',floatval($qty_in_cart-$c->max_qty),$ntf);
@@ -285,7 +285,8 @@ function wac_apply_coupons() {
 }
 
 add_action('woocommerce_add_to_cart','wac_apply_coupons'); // Product
-add_action('woocommerce_before_checkout_form','wac_apply_coupons'); // Cart
+if(wac_is_path('/cart')) add_action('init','wac_apply_coupons'); // Cart
+else add_action('woocommerce_before_checkout_form','wac_apply_coupons'); // Cart
 add_action('woocommerce_before_cart','wac_apply_coupons'); // Checkout
 
 if(isset($_GET['coupon'])) add_action('template_redirect','wac_apply_coupons'); // URL Apply

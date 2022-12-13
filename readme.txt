@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.0
-Stable tag: 2.1.19
+Stable tag: 2.2.0
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -33,6 +33,8 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 2.2.0 = * WooCommerce Blocks compatibility.
+= 2.1.20 = * Custom quantity notifications fix for some scenarios.
 = 2.1.19 = * Allow custom quantity notifications in cart. Support for variables.
 = 2.1.18 = * Fix around UNIXTIME nulls in MySQL 8 - thanks @mattiamaragno!
 = 2.1.17 = * Bug fix for category restrictions when products not specified.
