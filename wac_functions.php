@@ -3,17 +3,17 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: Richard Lerma Design & Development
-Version: 2.2.0
+Version: 2.2.5
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 3.5.0
-WC tested up to: 7.0
+WC tested up to: 7.2
 */
 
-global $wac_version; $wac_version='2.2.0';
+global $wac_version; $wac_version='2.2.5';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -58,8 +58,11 @@ register_uninstall_hook(__FILE__,'wac_uninstall');
 
 // Run Query
 function wac_r($q,$t=NULL) {
+  global $wp_version;
   include_once(ABSPATH .'wp-includes/pluggable.php'); // If called prior to pluggable loaded natively
-  require_once(ABSPATH .'wp-includes/wp-db.php');
+  if(version_compare('6.1',$wp_version)>0) require_once(ABSPATH.'wp-includes/wp-db.php');
+  else require_once(ABSPATH.'wp-includes/class-wpdb.php');
+  
   global $wpdb;
   if(!$wpdb) $wpdb=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
   $prf=$wpdb->prefix;
@@ -69,6 +72,10 @@ function wac_r($q,$t=NULL) {
   if($t) {echo $wpdb->last_error."<br>";echo $s;}
   if($r) return $r;
 }
+
+add_action('before_woocommerce_init',function() {
+	if(class_exists('\Automattic\WooCommerce\Utilities\FeaturesUtil')) { \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__,true);}
+});
 
 // Strict Comparison
 function wac_in ($n,$h) {
@@ -121,16 +128,18 @@ function wac_qty_in_cart($prd_ids='',$exc_prds=array(),$cats=array(),$exc_cats=a
 }
 
 function wac_apply_coupons() {
-  if(current_user_can('administrator') && isset($_GET['troubleshoot'])) $trb=1; else $trb=0;
-  $req=$req2='';
-  $meta='_wc_%_apply';
-  $cart_ip=sanitize_text_field($_SERVER['REMOTE_ADDR']);
   global $woocommerce,$coupon_codes;
+  if(!is_object($woocommerce->cart)) return;
   $cart=$woocommerce->cart; 
   //if(current_user_can('administrator')) print_r($cart);
   $cart_items=$auto_apply_indv=0;
   $cart_qty=$woocommerce->cart->get_cart_contents_count();
 
+  $req=$req2='';
+  $meta='_wc_%_apply';
+  if(current_user_can('administrator') && isset($_GET['troubleshoot'])) $trb=1; else $trb=0;
+  $cart_ip=sanitize_text_field($_SERVER['REMOTE_ADDR']);
+  
   if(isset($_GET['coupon'])) {$coupon=sanitize_text_field($_GET['coupon']); $req.=" AND post_title='$coupon'"; $meta='_wc_url_apply';}
   else {
     if($cart_qty>0) {
@@ -143,7 +152,7 @@ function wac_apply_coupons() {
     $req.=" AND IFNULL(FROM_UNIXTIME(NULLIF(x.meta_value,'')),NOW())>=NOW()";
     $req2.=" WHERE(individual='yes' OR apply IS NOT NULL)";
   }
-    
+
   $coupons=wac_r("
     SELECT *
     -- ,(SELECT GROUP_CONCAT(DISTINCT post_title) FROM wp_posts WHERE FIND_IN_SET(ID,product_ids)>0)product
@@ -161,7 +170,7 @@ function wac_apply_coupons() {
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_qty_ntf' LIMIT 1)qty_ntf
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_min_qty_ntf' LIMIT 1)min_qty_ntf
       ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='_wc_max_qty_ntf' LIMIT 1)max_qty_ntf
-      ,(SELECT meta_key FROM wp_postmeta WHERE post_id=p.ID AND meta_key LIKE '$meta' AND meta_value='yes' LIMIT 1)apply
+      ,(SELECT meta_key FROM wp_postmeta WHERE post_id=p.ID AND meta_key LIKE '$meta' AND meta_value='yes' ORDER BY meta_key LIMIT 1)apply
       ,DATE_FORMAT(FROM_UNIXTIME(x.meta_value),'%m-%d-%Y')exp_date
       ,CASE WHEN FROM_UNIXTIME(x.meta_value)<NOW() THEN 1 ELSE 0 END exp
       FROM wp_posts p
@@ -374,8 +383,9 @@ function wac_qty_add_coupon_field() {
   if($wc_max_ntf>0) $wc_max_ntf_check='checked';
   
   echo "<div class='options_group'>
+    <style>.coupon-link{display:block;margin:1em;padding:1em;border-radius:5px;white-space:nowrap;overflow-x:auto;background:#fff}</style>
     <p class='form-field' style='background:#0073aa;margin:1em 0 0'><label style='color:#fff;font-variant-caps:all-small-caps;font-size:1.3em'><span class='dashicons dashicons-admin-settings' style='vertical-align:text-top'></span> Auto Coupons</label></p>";
-    woocommerce_wp_checkbox(array('id'=>'_wc_url_apply','label'=> __('Apply via URL','wc-url-apply'),'placeholder'=>'','description'=> __('This setting will apply coupon to qualifying carts upon visiting /?coupon=<span class=\'cname\'>COUPON_NAME</span>.<br><span class=\'wac_restr\'>&#9888; <i>If usage restrictions are present, product must be in cart when URL is visited.</i></span>','wc-url-apply')));
+    woocommerce_wp_checkbox(array('id'=>'_wc_url_apply','label'=> __('Apply via URL','wc-url-apply'),'placeholder'=>'','description'=> __('Allow coupons to be applied with a link.<span class=\'coupon-link\'><b>Add a coupon to qualifying cart</b>: /cart/?coupon=<span class=\'cname\'>COUPON_NAME</span>.<br><b>Add a product & coupon</b>: /cart/?add-to-cart=<i>{Product ID or Variation ID}</i>&coupon=<span class=\'cname\'>COUPON_NAME</span><br><span class=\'wac_restr\'>&#9888; <i>If usage restrictions are present, product must be in cart when link is visited.</i></span></span>','wc-url-apply')));
     woocommerce_wp_checkbox(array('id'=>'_wc_auto_apply','label'=> __('Auto Apply','wc-auto-apply'),'placeholder'=>'','desc_tip'=>'true','description'=> __('This setting will apply the coupon to ALL qualifying carts on the cart and checkout page.','wc-auto-apply')));
     woocommerce_wp_text_input(array('id'=>'_wc_prefix','label'=> __('Line Item Name','wc-prefix'),'placeholder'=>'Coupon:','desc_tip'=>'true','description'=> __('Enter a line item name to be shown before the coupon name in cart. e.g. Coupon: ','wc-prefix')));
 
