@@ -3,7 +3,7 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: Richard Lerma Design & Development
-Version: 2.2.5
+Version: 2.2.6
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2020 - richardlerma.com - All Rights Reserved
@@ -13,7 +13,7 @@ WC requires at least: 3.5.0
 WC tested up to: 7.2
 */
 
-global $wac_version; $wac_version='2.2.5';
+global $wac_version; $wac_version='2.2.6';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -131,7 +131,7 @@ function wac_apply_coupons() {
   global $woocommerce,$coupon_codes;
   if(!is_object($woocommerce->cart)) return;
   $cart=$woocommerce->cart; 
-  //if(current_user_can('administrator')) print_r($cart);
+  //if(current_user_can('administrator')) print_r($cart->applied_coupons);
   $cart_items=$auto_apply_indv=0;
   $cart_qty=$woocommerce->cart->get_cart_contents_count();
 
@@ -147,10 +147,10 @@ function wac_apply_coupons() {
       if(!empty($cache_coupon)) {$coupon=$cache_coupon; delete_transient("wac_$cart_ip");}
     }
   }
-  
+
   if($trb<1) {
-    $req.=" AND IFNULL(FROM_UNIXTIME(NULLIF(x.meta_value,'')),NOW())>=NOW()";
     $req2.=" WHERE(individual='yes' OR apply IS NOT NULL)";
+    $req.=" AND IFNULL(FROM_UNIXTIME(NULLIF(x.meta_value,'')),NOW())>=NOW()";
   }
 
   $coupons=wac_r("
@@ -180,7 +180,7 @@ function wac_apply_coupons() {
       $req
     )a
     $req2
-    ORDER BY exp,individual DESC,CAST(coupon_amount AS SIGNED) DESC;");
+    ORDER BY individual DESC,exp,CAST(coupon_amount AS SIGNED) DESC;");
   if(!$coupons) return; 
 
   $user_removed_coupon=wac_get_removed_coupon();
@@ -190,6 +190,7 @@ function wac_apply_coupons() {
   $coupon_count=count($coupons);
   foreach($coupons as $c) {
     $valid=1;
+    $applied=0;
     $coupon_code=ucwords($c->coupon_code);
     $reason=$individual_use=$apply_type='';
     if($c->product_ids>0 || !empty($c->cats) || !empty($c->exc_cats)) $qty_in_cart=wac_qty_in_cart($c->product_ids,unserialize($c->exc_prds),unserialize($c->cats),unserialize($c->exc_cats)); else $qty_in_cart=$cart_qty;
@@ -205,7 +206,7 @@ function wac_apply_coupons() {
     if(!empty($auto_apply_indv)) {$valid=0; $reason.=" Individual use coupon [$auto_apply_indv] has already been applied."; if($trb<1) continue;}
     if($c->exp>0) {$valid=0; $reason.=" Expired {$c->exp_date}."; if($trb<1) continue;}
     if(!empty($c->product_ids) && $qty_in_cart<1 && empty($coupon)) {$valid=0; $reason.=' No qualifying cart items.'; if($trb<1) continue;}
-    if(wac_in(strtolower($coupon_code),$cart->applied_coupons)) $applied=1; else $applied=0;
+    if(wac_in(strtolower($coupon_code),$cart->applied_coupons)) $applied=1;
     if($cart_items==0 && empty($coupon)) {$valid=0; $reason.=' No Items in Cart.'; if($trb<1) continue;}
 
     if($valid>0 && ($c->min_qty>0 || $c->max_qty>0)) { // Check Qty
@@ -269,9 +270,9 @@ function wac_apply_coupons() {
       if(!$applied) $woocommerce->cart->add_discount($coupon_code); // Apply To Cart
       if($cart_qty==0) set_transient("wac_$cart_ip",$coupon_code,3600);
       $apply_type='';
+      if(!empty($individual_use)) $auto_apply_indv=$coupon_code; 
       if($c->apply=='_wc_auto_apply') {
         $apply_type=' Auto-'; 
-        if(!empty($individual_use)) $auto_apply_indv=$coupon_code; 
         array_push($coupon_codes,$coupon_code); // Style line item
       }
       if($trb>0) echo "<div class='woocommerce-message wac trb'><i class='fas fa-check-circle'></i> $coupon_code - {$apply_type}Applied successfully $individual_use</div>";
@@ -293,12 +294,16 @@ function wac_apply_coupons() {
   if(wac_is_path('ajax')===false) add_action('wp_footer','wac_style_coupons');
 }
 
-add_action('woocommerce_add_to_cart','wac_apply_coupons'); // Product
-if(wac_is_path('/cart')) add_action('init','wac_apply_coupons'); // Cart
-else add_action('woocommerce_before_checkout_form','wac_apply_coupons'); // Cart
-add_action('woocommerce_before_cart','wac_apply_coupons'); // Checkout
-
 if(isset($_GET['coupon'])) add_action('template_redirect','wac_apply_coupons'); // URL Apply
+else {
+  if(wac_is_path('/cart')) add_action('wp_loaded','wac_apply_coupons'); // Cart
+  else {
+    add_action('woocommerce_add_to_cart','wac_apply_coupons'); // Product
+    add_action('woocommerce_before_checkout_form','wac_apply_coupons'); // Checkout
+    add_action('woocommerce_before_cart','wac_apply_coupons'); // Cart
+  }
+}
+
 
 function wac_cart_coupon() {if(!isset($_POST['coupon_code'])) return; $coupon=$_POST['coupon_code'];$user_removed_coupon=wac_get_removed_coupon(); if($user_removed_coupon==strtolower($coupon)) wac_cache_coupon();}
 if(isset($_POST['coupon_code'])) wac_cart_coupon();  // WC Apply
@@ -347,7 +352,7 @@ function wac_style_coupons() {
     .woocommerce .wac .fas{zoom:1.3}
     .woocommerce .wac .fa-sort-amount-up{color:#77c777}
     .woocommerce .wac .fa-sort-amount-down{color:darkorange}
-    .woocommerce .wac.trb:before{content:''}
+    .woocommerce-message.wac.trb:before{display:none}
     .woocommerce .wac.trb{background:rgba(220,220,220,.5);color:#777}
     .woocommerce .wac.trb .fa-exclamation-triangle{color:#ffa2a2}
     .woocommerce .wac.trb .fa-check-circle{color:#77c777}
@@ -385,7 +390,7 @@ function wac_qty_add_coupon_field() {
   echo "<div class='options_group'>
     <style>.coupon-link{display:block;margin:1em;padding:1em;border-radius:5px;white-space:nowrap;overflow-x:auto;background:#fff}</style>
     <p class='form-field' style='background:#0073aa;margin:1em 0 0'><label style='color:#fff;font-variant-caps:all-small-caps;font-size:1.3em'><span class='dashicons dashicons-admin-settings' style='vertical-align:text-top'></span> Auto Coupons</label></p>";
-    woocommerce_wp_checkbox(array('id'=>'_wc_url_apply','label'=> __('Apply via URL','wc-url-apply'),'placeholder'=>'','description'=> __('Allow coupons to be applied with a link.<span class=\'coupon-link\'><b>Add a coupon to qualifying cart</b>: /cart/?coupon=<span class=\'cname\'>COUPON_NAME</span>.<br><b>Add a product & coupon</b>: /cart/?add-to-cart=<i>{Product ID or Variation ID}</i>&coupon=<span class=\'cname\'>COUPON_NAME</span><br><span class=\'wac_restr\'>&#9888; <i>If usage restrictions are present, product must be in cart when link is visited.</i></span></span>','wc-url-apply')));
+    woocommerce_wp_checkbox(array('id'=>'_wc_url_apply','label'=> __('Apply via URL','wc-url-apply'),'placeholder'=>'','description'=> __('Allow coupons to be applied with a link.<span class=\'coupon-link\'><b>Add a coupon to cart</b>: /cart/?coupon=<span class=\'cname\'>COUPON_NAME</span>.<br><b>Add a product & coupon</b>: /cart/?add-to-cart=<i>{Product ID or Variation ID}</i>&quantity=1&coupon=<span class=\'cname\'>COUPON_NAME</span><br><span class=\'wac_restr\'>&#9888; <i>If usage restrictions are present, product must be in cart when link is visited.</i></span></span>','wc-url-apply')));
     woocommerce_wp_checkbox(array('id'=>'_wc_auto_apply','label'=> __('Auto Apply','wc-auto-apply'),'placeholder'=>'','desc_tip'=>'true','description'=> __('This setting will apply the coupon to ALL qualifying carts on the cart and checkout page.','wc-auto-apply')));
     woocommerce_wp_text_input(array('id'=>'_wc_prefix','label'=> __('Line Item Name','wc-prefix'),'placeholder'=>'Coupon:','desc_tip'=>'true','description'=> __('Enter a line item name to be shown before the coupon name in cart. e.g. Coupon: ','wc-prefix')));
 
