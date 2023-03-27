@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.0
-Stable tag: 2.2.6
+Stable tag: 2.2.7
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -33,6 +33,7 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 2.2.7 = * Fix to cache and apply coupon code on subsequent page loads when apply via URL is used in combination with ?add-to-cart variable in some environments.
 = 2.2.6 = * Add logic when multiple auto apply coupons are eligible without individual use designation. Prioritize apply via URL over Auto Apply. Improve logic when both apply via URL and auto apply coupons are eligible.
 = 2.2.5 = * Improved language and examples for Apply via URL option. Tweak logic if both apply methods are enabled.
 = 2.2.4 = * Bug fix for cart count when $woocommerce variable not set.

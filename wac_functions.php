@@ -3,7 +3,7 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: Richard Lerma Design & Development
-Version: 2.2.6
+Version: 2.2.7
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2020 - richardlerma.com - All Rights Reserved
@@ -13,7 +13,7 @@ WC requires at least: 3.5.0
 WC tested up to: 7.2
 */
 
-global $wac_version; $wac_version='2.2.6';
+global $wac_version; $wac_version='2.2.7';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -135,18 +135,12 @@ function wac_apply_coupons() {
   $cart_items=$auto_apply_indv=0;
   $cart_qty=$woocommerce->cart->get_cart_contents_count();
 
-  $req=$req2='';
+  $req=$req2=$coupon='';
   $meta='_wc_%_apply';
   if(current_user_can('administrator') && isset($_GET['troubleshoot'])) $trb=1; else $trb=0;
-  $cart_ip=sanitize_text_field($_SERVER['REMOTE_ADDR']);
-  
-  if(isset($_GET['coupon'])) {$coupon=sanitize_text_field($_GET['coupon']); $req.=" AND post_title='$coupon'"; $meta='_wc_url_apply';}
-  else {
-    if($cart_qty>0) {
-      $cache_coupon=get_transient("wac_$cart_ip");
-      if(!empty($cache_coupon)) {$coupon=$cache_coupon; delete_transient("wac_$cart_ip");}
-    }
-  }
+
+  $coupon=wac_cache_coupon();
+  if(!empty($coupon)) $req.=" AND post_title='$coupon'";
 
   if($trb<1) {
     $req2.=" WHERE(individual='yes' OR apply IS NOT NULL)";
@@ -261,14 +255,14 @@ function wac_apply_coupons() {
     
     if($user_removed_coupon==strtolower($coupon_code)) {
       if($valid>0) {$reason.=" Manually removed from the cart."; if($trb<1) continue;}
-      if($valid<1) wac_cache_coupon(); // uncache coupon if invalid
+      if($valid<1) wac_removed_coupon(); // uncache coupon if invalid
     }
 
     if($valid>0) $valid=wac_is_coupon_valid($coupon_code);
 
     if($valid>0 && ($applied>0 || !empty($coupon) || $c->apply=='_wc_auto_apply')) {
       if(!$applied) $woocommerce->cart->add_discount($coupon_code); // Apply To Cart
-      if($cart_qty==0) set_transient("wac_$cart_ip",$coupon_code,3600);
+      if($cart_qty==0) wac_cache_coupon($coupon);
       $apply_type='';
       if(!empty($individual_use)) $auto_apply_indv=$coupon_code; 
       if($c->apply=='_wc_auto_apply') {
@@ -294,33 +288,49 @@ function wac_apply_coupons() {
   if(wac_is_path('ajax')===false) add_action('wp_footer','wac_style_coupons');
 }
 
-if(isset($_GET['coupon'])) add_action('template_redirect','wac_apply_coupons'); // URL Apply
+if(isset($_GET['coupon'])) {
+  add_action('init','wac_cache_coupon');
+  add_action('template_redirect','wac_apply_coupons');
+}
+elseif(wac_is_path('/cart')) add_action('wp_loaded','wac_apply_coupons'); // Cart
 else {
-  if(wac_is_path('/cart')) add_action('wp_loaded','wac_apply_coupons'); // Cart
-  else {
-    add_action('woocommerce_add_to_cart','wac_apply_coupons'); // Product
-    add_action('woocommerce_before_checkout_form','wac_apply_coupons'); // Checkout
-    add_action('woocommerce_before_cart','wac_apply_coupons'); // Cart
-  }
+  add_action('woocommerce_add_to_cart','wac_apply_coupons'); // Product
+  add_action('woocommerce_before_checkout_form','wac_apply_coupons'); // Checkout
+  add_action('woocommerce_before_cart','wac_apply_coupons'); // Cart
 }
 
-
-function wac_cart_coupon() {if(!isset($_POST['coupon_code'])) return; $coupon=$_POST['coupon_code'];$user_removed_coupon=wac_get_removed_coupon(); if($user_removed_coupon==strtolower($coupon)) wac_cache_coupon();}
+function wac_cart_coupon() {if(!isset($_POST['coupon_code'])) return; $coupon=$_POST['coupon_code'];$user_removed_coupon=wac_get_removed_coupon(); if($user_removed_coupon==strtolower($coupon)) wac_removed_coupon();}
 if(isset($_POST['coupon_code'])) wac_cart_coupon();  // WC Apply
 
 // WC Session Removed Coupon
 function wac_sess() {
-  if(!isset($_SERVER['HTTP_COOKIE'])) return;
-  return sanitize_text_field(explode(';',$_SERVER['HTTP_COOKIE'])[0]);
+  if(isset($_SERVER['HTTP_COOKIE'])) return sanitize_text_field(explode(';',$_SERVER['HTTP_COOKIE'])[1]);
+}
+function wac_ip() {
+  return sanitize_text_field($_SERVER['REMOTE_ADDR']);
 }
 
 function wac_cache_coupon($coupon='') {
+  $sess=wac_ip();
+  if(empty($sess)) return;
+  if(isset($_GET['coupon'])) $coupon=sanitize_text_field($_GET['coupon']);
+  if(!empty($coupon)) {set_transient("wac_ac_$sess",strtolower($coupon),86400); return $coupon;}
+
+  $coupon=get_transient("wac_ac_$sess"); 
+  if(!empty($coupon)) {
+    delete_transient("wac_ac_$sess");
+    return $coupon;
+  }
+}
+
+
+function wac_removed_coupon($coupon='') {
   $sess=wac_sess();
   if(empty($sess)) return;
   if(empty($coupon)) delete_transient("wac_rc_$sess");
   elseif(wac_is_path('remove_coupon')) set_transient("wac_rc_$sess",strtolower($coupon),86400);
 }
-add_action('woocommerce_removed_coupon','wac_cache_coupon',10,1); // WC Remove
+add_action('woocommerce_removed_coupon','wac_removed_coupon',10,1); // WC Remove
 
 function wac_get_removed_coupon() {
   $sess=wac_sess();
