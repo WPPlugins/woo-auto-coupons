@@ -2,18 +2,18 @@
 /*
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
-Author: Richard Lerma Design & Development
-Version: 2.2.7
-Text Domain: r1cm
+Author: RLDD
+Version: 2.2.9
+Text Domain: woo-auto-coupons
 Author URI: https://richardlerma.com/plugins/
-Copyright: (c) 2019-2020 - richardlerma.com - All Rights Reserved
+Copyright: (c) 2019-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 3.5.0
-WC tested up to: 7.2
+WC tested up to: 7.6
 */
 
-global $wac_version; $wac_version='2.2.7';
+global $wac_version; $wac_version='2.2.9';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -355,7 +355,7 @@ function wac_style_coupons() {
     if($p) {
       $prefix=$p[0]->prefix;
       if($prefix!=='Coupon:') { ?><script type='text/javascript'>setTimeout(function(){wac_style_cpn(<?php echo "'$prefix','$coupon_code'";?>);},500);</script><?php }
-      if($p[0]->auto_apply>0) {?><style>.cart-discount.coupon-<?php echo $coupon_code;?> .woocommerce-remove-coupon{display:none!important}</style><?php }
+      /*if($p[0]->auto_apply>0) {?><style>.cart-discount.coupon-<?php echo $coupon_code;?> .woocommerce-remove-coupon{display:none!important}</style><?php }*/
     }
   } ?>
   <style>
