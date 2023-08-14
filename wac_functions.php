@@ -3,17 +3,17 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: RLDD
-Version: 2.2.12
+Version: 2.2.15
 Text Domain: woo-auto-coupons
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 5.0
-WC tested up to: 7.9
+WC tested up to: 8.0
 */
 
-global $wac_version; $wac_version='2.2.12';
+global $wac_version; $wac_version='2.2.15';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -132,6 +132,7 @@ function wac_qty_in_cart($prd_ids='',$exc_prds=array(),$cats=array(),$exc_cats=a
 function wac_apply_coupons() {
   global $woocommerce,$coupon_codes;
   if(!is_object($woocommerce->cart)) return;
+  ob_start();
   $cart=$woocommerce->cart; 
   //if(current_user_can('administrator')) print_r($cart->applied_coupons);
   $cart_items=$auto_apply_indv=0;
@@ -288,6 +289,9 @@ function wac_apply_coupons() {
 
   }
   if(wac_is_path('ajax')===false) add_action('wp_footer','wac_style_coupons');
+  
+  $output=ob_get_clean();
+  add_action('the_content',function($content) use ($output) {return $output.$content;});
 }
 
 if(isset($_GET['coupon'])) {

@@ -4,8 +4,8 @@ Tags: woocommerce, coupons, auto apply, quantity, discount
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
-Tested up to: 6.2
-Stable tag: 2.2.12
+Tested up to: 6.3
+Stable tag: 2.2.15
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -33,6 +33,8 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 2.2.15 = * Add output buffering for coupon notifications.
+= 2.2.14 = * Compatibility with WC 8.0 and WP 6.3.
 = 2.2.12 = * Compatibility with WC 7.9 and WC HPOS.
 = 2.2.11 = * Compatibility with WC 7.8.
 = 2.2.9 = * Allow removal of auto applied coupons in cart.
