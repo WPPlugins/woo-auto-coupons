@@ -3,7 +3,7 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: RLDD
-Version: 2.2.15
+Version: 2.2.16
 Text Domain: woo-auto-coupons
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2023 - rldd.net - All Rights Reserved
@@ -13,7 +13,7 @@ WC requires at least: 5.0
 WC tested up to: 8.0
 */
 
-global $wac_version; $wac_version='2.2.15';
+global $wac_version; $wac_version='2.2.16';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -383,7 +383,14 @@ function wac_style_coupons() {
       var coupon_class='coupon-'+coupon_code;
       if(!document.getElementsByClassName(coupon_class)) return;
       cpn=document.getElementsByClassName(coupon_class);
-      for(i=0; i<cpn.length; i++) cpn[i].innerHTML=cpn[i].innerHTML.replace(/Coupon:/g,prefix);
+      for(i=0; i<cpn.length; i++) {
+        if(cpn[i].innerHTML.indexOf(coupon_code)>0) {
+          txt=cpn[i].innerHTML;
+          oprefix=txt.substring(0,txt.indexOf(':')+1);
+          oprefix=oprefix.substring(oprefix.lastIndexOf('>')+1,99);
+          if(oprefix.length>1) cpn[i].innerHTML=cpn[i].innerHTML.replace(new RegExp(oprefix,'g'),prefix);
+        }
+      }
     }
     setTimeout(function(){wac_style_cpn('<?php echo $coupon_code;?>');},1000);
   </script><?php 
