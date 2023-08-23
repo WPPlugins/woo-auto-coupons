@@ -3,7 +3,7 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: RLDD
-Version: 2.2.16
+Version: 2.3.0
 Text Domain: woo-auto-coupons
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2023 - rldd.net - All Rights Reserved
@@ -13,7 +13,7 @@ WC requires at least: 5.0
 WC tested up to: 8.0
 */
 
-global $wac_version; $wac_version='2.2.16';
+global $wac_version; $wac_version='2.3.0';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -96,7 +96,10 @@ function wac_in_like($n,$h) {
 
 // Path Comparison
 function wac_is_path($pages) {
-  if(function_exists('is_cart')) if(stripos($pages,'/cart')!==false) if(is_cart()) return true;
+  if($pages=='cart') {
+    if(function_exists('is_cart')) if(is_cart()) return true;
+    $check_cart=get_option('wac_cart_page'); if(!empty($check_cart)) $pages=$check_cart;
+  }
   $page=strtolower($_SERVER['REQUEST_URI']);
   return wac_in_like($page,$pages);
 }
@@ -132,15 +135,19 @@ function wac_qty_in_cart($prd_ids='',$exc_prds=array(),$cats=array(),$exc_cats=a
 function wac_apply_coupons() {
   global $woocommerce,$coupon_codes;
   if(!is_object($woocommerce->cart)) return;
-  ob_start();
   $cart=$woocommerce->cart; 
   //if(current_user_can('administrator')) print_r($cart->applied_coupons);
   $cart_items=$auto_apply_indv=0;
   $cart_qty=$woocommerce->cart->get_cart_contents_count();
-
+  
+  ob_start();
+  $trb=0;
   $req=$req2=$coupon='';
   $meta='_wc_%_apply';
-  if(current_user_can('administrator') && isset($_GET['troubleshoot'])) $trb=1; else $trb=0;
+  if(current_user_can('administrator')) {
+    if(isset($_GET['wac_trb'])) $trb=1;
+    if(wac_is_path('cart')) echo "<a href='?wac_trb' class='button' style='font-size:.8em;margin:1em 0'>Auto Coupons Status</a>";
+  }
 
   $coupon=wac_cache_coupon();
   if(!empty($coupon)) $req.=" AND post_title='$coupon'";
@@ -235,7 +242,7 @@ function wac_apply_coupons() {
       
       if($c->min_qty>0 && $qty_in_cart<$c->min_qty) {
         $valid=0; $reason.=" Min $item quantity: {$c->min_qty}. Quantity in cart: $qty_in_cart.";
-        if($wc_min_ntf>0 && wac_is_path('/cart')!==false) {
+        if($wc_min_ntf>0 && wac_is_path('cart')!==false) {
           if(empty($c->min_qty_ntf)) $ntf="Add {Qty Diff} more {Product} to qualify for a discount."; else $ntf=$c->min_qty_ntf;
           $ntf=str_ireplace('{Product}',$item,$ntf);
           $ntf=str_ireplace('{Min Qty}',$c->min_qty,$ntf);
@@ -246,7 +253,7 @@ function wac_apply_coupons() {
         
       if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {
         $valid=0; $reason.=" Max $item quantity: {$c->max_qty}. Quantity in cart: $qty_in_cart.";
-        if($wc_max_ntf>0 && wac_is_path('/cart')!==false) {
+        if($wc_max_ntf>0 && wac_is_path('cart')!==false) {
           if(empty($c->max_qty_ntf)) $ntf="Reduce {Product} quantity to {Max Qty} to qualify for a discount."; else $ntf=$c->max_qty_ntf;
           $ntf=str_ireplace('{Product}',$item,$ntf);
           $ntf=str_ireplace('{Max Qty}',$c->max_qty,$ntf);
@@ -257,8 +264,13 @@ function wac_apply_coupons() {
     }
     
     if($user_removed_coupon==strtolower($coupon_code)) {
-      if($valid>0) {$reason.=" Manually removed from the cart."; if($trb<1) continue;}
       if($valid<1) wac_removed_coupon(); // uncache coupon if invalid
+      if($valid>0) {
+        $valid=0;
+        if($c->apply=='_wc_auto_apply') $reason.=" Cannot re-auto-apply.<div style='font-size:.8em'>Previously removed from the cart manually. Apply and remove another coupon to reset cache.</div>";
+        else $reason.=" Previously removed from the cart.";
+        if($trb<1) continue;
+      }
     }
 
     if($valid>0) $valid=wac_is_coupon_valid($coupon_code);
@@ -298,7 +310,7 @@ if(isset($_GET['coupon'])) {
   add_action('init','wac_cache_coupon');
   add_action('template_redirect','wac_apply_coupons');
 }
-elseif(wac_is_path('/cart')) add_action('wp_loaded','wac_apply_coupons'); // Cart
+elseif(wac_is_path('cart')) add_action('wp_loaded','wac_apply_coupons'); // Cart
 else {
   add_action('woocommerce_add_to_cart','wac_apply_coupons'); // Product
   add_action('woocommerce_before_checkout_form','wac_apply_coupons'); // Checkout
@@ -399,6 +411,9 @@ function wac_style_coupons() {
 
 // WC Admin Coupon Quantity
 function wac_qty_add_coupon_field() {
+  $cart_page=end(array_filter(explode('/',wc_get_cart_url())));
+  update_option('wac_cart_page',$cart_page,'no'); // update cart page cache
+
   $post_id=intval($_GET['post']);
   
   $wc_qty_ntf=get_post_meta($post_id,'_wc_qty_ntf');

@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.3
-Stable tag: 2.2.16
+Stable tag: 2.3.0
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -33,6 +33,7 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 2.3.0 = * Added troubleshoot button to cart page when logged in as admin. Improvements to triggering with cart URL in any language.
 = 2.2.16 = * Line Item Name, update to allow any language.
 = 2.2.15 = * Add output buffering for coupon notifications.
 = 2.2.14 = * Compatibility with WC 8.0 and WP 6.3.
@@ -115,8 +116,11 @@ This plugin works with an unlimited number of coupons.
 = Why isn't my coupon auto-applying? =
 The coupon will apply only when conditions are met.  This includes conditions in the WooCommerce coupon settings under Usage Restriction and Usage Limits.  For instance, the coupon expiration date (if set) must be in the future. If a previously auto-applied coupon is manually removed from the cart, it will not auto apply again unless another coupon has been added and removed.
 
+= My cart page name is not '/cart', will the plugin still work? =
+Auto Coupons will work with a non-standard cart page name.  Just open or save any coupon for the change to take effect.
+
 = How can I troubleshoot my coupons? =
-To troubleshoot, you must be logged in as an administrator.  Visit the cart page and add /?troubleshoot to the URL in the address bar.  This will list all auto-apply coupons and the status.
+To troubleshoot, you must be logged in as an administrator.  Visit the cart page and press the 'Auto Coupons Status' button to list all coupons with status.
 
 = Where can I get support? =
 Reach out to us anytime for [additional support](https://richardlerma.com/#contact).
