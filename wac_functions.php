@@ -3,7 +3,7 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: RLDD
-Version: 2.3.0
+Version: 2.3.2
 Text Domain: woo-auto-coupons
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2023 - rldd.net - All Rights Reserved
@@ -13,7 +13,7 @@ WC requires at least: 5.0
 WC tested up to: 8.0
 */
 
-global $wac_version; $wac_version='2.3.0';
+global $wac_version; $wac_version='2.3.2';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -146,7 +146,31 @@ function wac_apply_coupons() {
   $meta='_wc_%_apply';
   if(current_user_can('administrator')) {
     if(isset($_GET['wac_trb'])) $trb=1;
-    if(wac_is_path('cart')) echo "<a href='?wac_trb' class='button' style='font-size:.8em;margin:1em 0'>Auto Coupons Status</a>";
+    if(wac_is_path('cart')) echo "
+      <script type='text/javascript'>
+        function wac_trb_button() {
+          if(!document.getElementById('wp-admin-bar-root-default')) return;
+          if(!document.getElementById('wp-admin-bar-edit')) return;
+          let admin_bar=document.getElementById('wp-admin-bar-root-default');
+          let editElement=document.getElementById('wp-admin-bar-edit');
+          if(editElement) {
+            let clonedEditElement=editElement.cloneNode(true);
+            let clonedAnchorElement=clonedEditElement.querySelector('a');
+            if(clonedAnchorElement) {
+              clonedAnchorElement.id='wp-admin-bar-wac';
+              clonedAnchorElement.className='ab-item';
+              clonedAnchorElement.href='?wac_trb';
+              clonedAnchorElement.textContent='Auto Coupons Status';
+            }
+            admin_bar.appendChild(clonedEditElement);
+          }
+        }
+        wac_trb_button();
+      </script>
+      <style>
+        #wpadminbar #wp-admin-bar-wac.ab-item:before{content:\"\\f163\";top:2px;}
+        @media screen and (max-width:782px) {#wpadminbar #wp-admin-bar-wac.ab-item:before{display:block;text-indent:0;font:normal 32px/1 dashicons;speak:never;top:7px;width:52px;text-align:center;-webkit-font-smoothing:antialiased;}}
+      </style>";
   }
 
   $coupon=wac_cache_coupon();
