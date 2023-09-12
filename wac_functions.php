@@ -3,7 +3,7 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: RLDD
-Version: 2.3.2
+Version: 2.3.3
 Text Domain: woo-auto-coupons
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2023 - rldd.net - All Rights Reserved
@@ -13,7 +13,7 @@ WC requires at least: 5.0
 WC tested up to: 8.0
 */
 
-global $wac_version; $wac_version='2.3.2';
+global $wac_version; $wac_version='2.3.3';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -98,7 +98,9 @@ function wac_in_like($n,$h) {
 function wac_is_path($pages) {
   if($pages=='cart') {
     if(function_exists('is_cart')) if(is_cart()) return true;
+    if(function_exists('is_checkout')) if(is_checkout()) return true;
     $check_cart=get_option('wac_cart_page'); if(!empty($check_cart)) $pages=$check_cart;
+    else {$check_cart=get_option('wac_checkout_page'); if(!empty($check_cart)) $pages=$check_cart;}
   }
   $page=strtolower($_SERVER['REQUEST_URI']);
   return wac_in_like($page,$pages);
@@ -396,8 +398,10 @@ function wac_style_coupons() {
     $coupon_code=strtolower(str_replace(' ','-',$coupon_code));
     if($p) {
       $prefix=$p[0]->prefix;
-      if($prefix!=='Coupon:') { ?><script type='text/javascript'>setTimeout(function(){wac_style_cpn(<?php echo "'$prefix','$coupon_code'";?>);},500);</script><?php }
-      /*if($p[0]->auto_apply>0) {?><style>.cart-discount.coupon-<?php echo $coupon_code;?> .woocommerce-remove-coupon{display:none!important}</style><?php }*/
+      if($prefix!=='Coupon:') { ?><script type='text/javascript'>
+        setTimeout(function(){wac_style_cpn(<?php echo "'$prefix','$coupon_code'";?>);},1000);
+        setTimeout(function(){wac_style_cpn(<?php echo "'$prefix','$coupon_code'";?>);},3000);
+      </script><?php }
     }
   } ?>
   <style>
@@ -422,13 +426,12 @@ function wac_style_coupons() {
       for(i=0; i<cpn.length; i++) {
         if(cpn[i].innerHTML.indexOf(coupon_code)>0) {
           txt=cpn[i].innerHTML;
-          oprefix=txt.substring(0,txt.indexOf(':')+1);
+          oprefix=txt.substring(0,txt.indexOf(': '+coupon_code)+1);
           oprefix=oprefix.substring(oprefix.lastIndexOf('>')+1,99);
           if(oprefix.length>1) cpn[i].innerHTML=cpn[i].innerHTML.replace(new RegExp(oprefix,'g'),prefix);
         }
       }
     }
-    setTimeout(function(){wac_style_cpn('<?php echo $coupon_code;?>');},1000);
   </script><?php 
 }
 
@@ -437,6 +440,9 @@ function wac_style_coupons() {
 function wac_qty_add_coupon_field() {
   $cart_page=end(array_filter(explode('/',wc_get_cart_url())));
   update_option('wac_cart_page',$cart_page,'no'); // update cart page cache
+  
+  $checkout_page=end(array_filter(explode('/',wc_get_checkout_url())));
+  update_option('wac_checkout_page',$checkout_page,'no'); // update checkout page cache
 
   $post_id=intval($_GET['post']);
   

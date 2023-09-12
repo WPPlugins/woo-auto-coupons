@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.3
-Stable tag: 2.3.2
+Stable tag: 2.3.3
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -33,6 +33,7 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 2.3.3 = * Bug fix where coupon code line items contains in-line styling. Improvements to triggering with cart URL in any language.
 = 2.3.2 = * Moved Coupon Status button (formerly troubleshoot button) to admin bar on cart page.
 = 2.3.1 = * Added troubleshoot button to cart page when logged in as admin. Improvements to triggering with cart URL in any language.
 = 2.2.16 = * Line Item Name, update to allow any language.
