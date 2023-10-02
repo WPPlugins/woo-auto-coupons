@@ -3,17 +3,17 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: RLDD
-Version: 2.3.3
+Version: 2.3.5
 Text Domain: woo-auto-coupons
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 5.0
-WC tested up to: 8.0
+WC tested up to: 8.1
 */
 
-global $wac_version; $wac_version='2.3.3';
+global $wac_version; $wac_version='2.3.5';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -92,6 +92,11 @@ function wac_in_like($n,$h) {
     if(!empty($item)) if(stripos($n,$item)!==false) return true;
   }
   return false;
+}
+
+function wac_unsr($d) {
+  if(!empty($d)) return unserialize($d);
+  else return '';
 }
 
 // Path Comparison
@@ -223,9 +228,9 @@ function wac_apply_coupons() {
     $applied=0;
     $coupon_code=ucwords($c->coupon_code);
     $reason=$individual_use=$apply_type='';
-    if($c->product_ids>0 || !empty($c->cats) || !empty($c->exc_cats)) $qty_in_cart=wac_qty_in_cart($c->product_ids,unserialize($c->exc_prds),unserialize($c->cats),unserialize($c->exc_cats)); else $qty_in_cart=$cart_qty;
+    if($c->product_ids>0 || !empty($c->cats) || !empty($c->exc_cats)) $qty_in_cart=wac_qty_in_cart($c->product_ids,wac_unsr($c->exc_prds),wac_unsr($c->cats),wac_unsr($c->exc_cats)); else $qty_in_cart=$cart_qty;
 
-    $wc_qty_ntf=unserialize($c->qty_ntf);
+    $wc_qty_ntf=wac_unsr($c->qty_ntf);
     if(empty($wc_qty_ntf)) $wc_qty_ntf=array(1,-1);
     $wc_min_ntf=$wc_qty_ntf[0];
     $wc_max_ntf=$wc_qty_ntf[1];
@@ -254,7 +259,7 @@ function wac_apply_coupons() {
       }
       
       if(empty($item) && !empty($c->cats)) { // Cat Restrict
-        $p_cat=unserialize($c->cats);
+        $p_cat=wac_unsr($c->cats);
         $cat_ct=count($p_cat);
         $i=1;
         foreach($p_cat as $cat) {
@@ -341,6 +346,7 @@ else {
   add_action('woocommerce_add_to_cart','wac_apply_coupons'); // Product
   add_action('woocommerce_before_checkout_form','wac_apply_coupons'); // Checkout
   add_action('woocommerce_before_cart','wac_apply_coupons'); // Cart
+  add_action('woocommerce_cart_loaded_from_session','wac_apply_coupons'); // Ajax
 }
 
 function wac_cart_coupon() {if(!isset($_POST['coupon_code'])) return; $coupon=$_POST['coupon_code'];$user_removed_coupon=wac_get_removed_coupon(); if($user_removed_coupon==strtolower($coupon)) wac_removed_coupon();}
@@ -400,7 +406,14 @@ function wac_style_coupons() {
       $prefix=$p[0]->prefix;
       if($prefix!=='Coupon:') { ?><script type='text/javascript'>
         setTimeout(function(){wac_style_cpn(<?php echo "'$prefix','$coupon_code'";?>);},1000);
-        setTimeout(function(){wac_style_cpn(<?php echo "'$prefix','$coupon_code'";?>);},3000);
+        setTimeout(function(){
+          var instance=0;
+          var interval=setInterval(function(){
+            if(instance>20) window.clearInterval(interval);
+            wac_style_cpn(<?php echo "'$prefix','$coupon_code'";?>);
+            instance++;
+          },5000);
+        },3000);
       </script><?php }
     }
   } ?>
