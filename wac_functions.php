@@ -3,17 +3,17 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: RLDD
-Version: 2.3.5
+Version: 2.3.7
 Text Domain: woo-auto-coupons
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 5.0
-WC tested up to: 8.1
+WC tested up to: 8.2
 */
 
-global $wac_version; $wac_version='2.3.5';
+global $wac_version; $wac_version='2.3.7';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -152,7 +152,7 @@ function wac_apply_coupons() {
   $req=$req2=$coupon='';
   $meta='_wc_%_apply';
   if(current_user_can('administrator')) {
-    if(isset($_GET['wac_trb'])) $trb=1;
+    if(isset($_GET['wac_trb']) && !wp_doing_ajax()) $trb=1;
     if(wac_is_path('cart')) echo "
       <script type='text/javascript'>
         function wac_trb_button() {
@@ -331,7 +331,7 @@ function wac_apply_coupons() {
     }
 
   }
-  if(wac_is_path('ajax')===false) add_action('wp_footer','wac_style_coupons');
+  if(!wp_doing_ajax()) add_action('wp_footer','wac_style_coupons');
   
   $output=ob_get_clean();
   add_action('the_content',function($content) use ($output) {return $output.$content;});
@@ -354,8 +354,12 @@ if(isset($_POST['coupon_code'])) wac_cart_coupon();  // WC Apply
 
 // WC Session Removed Coupon
 function wac_sess() {
-  if(isset($_SERVER['HTTP_COOKIE'])) return sanitize_text_field(explode(';',$_SERVER['HTTP_COOKIE'])[1]);
+  if(isset($_SERVER['HTTP_COOKIE'])) {
+    $cookies=explode(';',$_SERVER['HTTP_COOKIE']);
+    if(isset($cookies[1])) return sanitize_text_field($cookies[1]);
+  }
 }
+
 function wac_ip() {
   return sanitize_text_field($_SERVER['REMOTE_ADDR']);
 }

@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.3
-Stable tag: 2.3.5
+Stable tag: 2.3.7
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -33,6 +33,8 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 2.3.7 = * Added conditionals to prevent ajax conflict possibilities.
+= 2.3.6 = * Bug fix to session check returning undefined array key 1.
 = 2.3.5 = * Improvement to cart modal processing. Bug fix for nulls passed to unserialize().
 = 2.3.4 = * Improvement to line item persistency when cart is reloaded by ajax
 = 2.3.3 = * Bug fix where coupon code line items contains in-line styling. Improvements to triggering with cart URL in any language.
