@@ -4,8 +4,8 @@ Tags: woocommerce, coupons, auto apply, quantity, discount
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
-Tested up to: 6.3
-Stable tag: 2.3.7
+Tested up to: 6.4
+Stable tag: 2.4.0
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
@@ -33,7 +33,9 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
-= 2.3.7 = * Added conditionals to prevent ajax conflict possibilities.
+= 2.4.0 = * Compatibility with WC 8.3. Improvements to cart blocks. Removed cache logic for coupon links.
+= 2.3.11 = * Compatibility with WC 8.2 and WP 6.4.
+= 2.3.8 = * Added conditionals to prevent ajax conflict possibilities.
 = 2.3.6 = * Bug fix to session check returning undefined array key 1.
 = 2.3.5 = * Improvement to cart modal processing. Bug fix for nulls passed to unserialize().
 = 2.3.4 = * Improvement to line item persistency when cart is reloaded by ajax

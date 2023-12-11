@@ -3,17 +3,17 @@
 Plugin Name: Auto Coupons for WooCommerce
 Description: Apply WooCommerce Coupons automatically.
 Author: RLDD
-Version: 2.3.7
+Version: 2.4.0
 Text Domain: woo-auto-coupons
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 5.0
-WC tested up to: 8.2
+WC tested up to: 8.3
 */
 
-global $wac_version; $wac_version='2.3.7';
+global $wac_version; $wac_version='2.4.0';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -139,21 +139,9 @@ function wac_qty_in_cart($prd_ids='',$exc_prds=array(),$cats=array(),$exc_cats=a
   return $qty;
 }
 
-function wac_apply_coupons() {
-  global $woocommerce,$coupon_codes;
-  if(!is_object($woocommerce->cart)) return;
-  $cart=$woocommerce->cart; 
-  //if(current_user_can('administrator')) print_r($cart->applied_coupons);
-  $cart_items=$auto_apply_indv=0;
-  $cart_qty=$woocommerce->cart->get_cart_contents_count();
-  
-  ob_start();
-  $trb=0;
-  $req=$req2=$coupon='';
-  $meta='_wc_%_apply';
+function wac_cart_button() {
   if(current_user_can('administrator')) {
-    if(isset($_GET['wac_trb']) && !wp_doing_ajax()) $trb=1;
-    if(wac_is_path('cart')) echo "
+    if(wac_is_path('cart') && !wp_doing_ajax()) ?>
       <script type='text/javascript'>
         function wac_trb_button() {
           if(!document.getElementById('wp-admin-bar-root-default')) return;
@@ -175,10 +163,26 @@ function wac_apply_coupons() {
         wac_trb_button();
       </script>
       <style>
-        #wpadminbar #wp-admin-bar-wac.ab-item:before{content:\"\\f163\";top:2px;}
+        #wpadminbar #wp-admin-bar-wac.ab-item:before{content:'\f163';top:2px;}
         @media screen and (max-width:782px) {#wpadminbar #wp-admin-bar-wac.ab-item:before{display:block;text-indent:0;font:normal 32px/1 dashicons;speak:never;top:7px;width:52px;text-align:center;-webkit-font-smoothing:antialiased;}}
-      </style>";
+      </style><?php
   }
+}
+add_action('wp_footer','wac_cart_button');
+
+
+function wac_apply_coupons() {
+  global $woocommerce,$coupon_codes;
+  if(!is_object($woocommerce->cart)) return;
+  $cart=$woocommerce->cart; 
+  //if(current_user_can('administrator')) print_r($cart->applied_coupons);
+  $cart_items=$auto_apply_indv=0;
+  $cart_qty=$woocommerce->cart->get_cart_contents_count();
+  
+  ob_start();
+  $req=$req2=$coupon='';
+  $meta='_wc_%_apply';
+  if(isset($_GET['wac_trb']) && !wp_doing_ajax()) $trb=1; else $trb=0;
 
   $coupon=wac_cache_coupon();
   if(!empty($coupon)) $req.=" AND post_title='$coupon'";
@@ -294,12 +298,11 @@ function wac_apply_coupons() {
       }
     }
     
-    if($user_removed_coupon==strtolower($coupon_code)) {
+    if($user_removed_coupon==strtolower($coupon_code) && $c->apply=='_wc_auto_apply') {
       if($valid<1) wac_removed_coupon(); // uncache coupon if invalid
       if($valid>0) {
         $valid=0;
-        if($c->apply=='_wc_auto_apply') $reason.=" Cannot re-auto-apply.<div style='font-size:.8em'>Previously removed from the cart manually. Apply and remove another coupon to reset cache.</div>";
-        else $reason.=" Previously removed from the cart.";
+        $reason.=" Cannot re-auto-apply.<div style='font-size:.8em'>Previously removed from the cart manually. Apply and remove another coupon to reset cache.</div>";
         if($trb<1) continue;
       }
     }
@@ -382,7 +385,7 @@ function wac_removed_coupon($coupon='') {
   $sess=wac_sess();
   if(empty($sess)) return;
   if(empty($coupon)) delete_transient("wac_rc_$sess");
-  elseif(wac_is_path('remove_coupon')) set_transient("wac_rc_$sess",strtolower($coupon),86400);
+  else set_transient("wac_rc_$sess",strtolower($coupon),86400);
 }
 add_action('woocommerce_removed_coupon','wac_removed_coupon',10,1); // WC Remove
 
