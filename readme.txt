@@ -5,18 +5,34 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.4
-Stable tag: 2.4.0
+Stable tag: 3.0.0
 
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
 == Description ==
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 
-= Special Features =
-* Apply coupons when native WooCommerce coupon conditions are met
-* Apply coupons when minimum product quantities are reached
-* Apply coupons when a URL is visited
-* Troubleshoot coupons on the cart page
+## Features
+&#9745; **Unlimited Auto Apply Coupons** using native WooCommerce coupon conditions
+ 
+&#9745; **Set Minimum Product Quantities** for coupons
+
+&#9745; **Apply Coupons by URL** when a specific page is visited
+
+&#9745; **Coupon Troubleshooting** by itemized coupon on the cart page
+
+&#9745; **WooCommerce Blocks** Compatible
+
+## PRO Features
+&#9989;  **Auto-Apply Defaults** - Default future coupons to auto-apply automatically.
+
+&#9989;  **Bulk Updates** - Update auto-apply on active coupons in bulk.
+
+&#9989;  **Duplicate Coupons** - Easily duplicate coupons without manually copying settings.
+
+&#9989;  **Streamline Email** Restrictions - Prompt for customer email in cart when a coupon with email restrictions is applied.
+
+&#9989;  **Coupon Defaults** - Set default verbiage for new coupons.
 
 
 == Installation ==
@@ -33,6 +49,8 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 3.0.0 = * Redesigned interface. Improvements to native WC email restriction behavior. Dependencies for future features.
+= 2.4.1 = * Compatibility with WC 8.5. 
 = 2.4.0 = * Compatibility with WC 8.3. Improvements to cart blocks. Removed cache logic for coupon links.
 = 2.3.11 = * Compatibility with WC 8.2 and WP 6.4.
 = 2.3.8 = * Added conditionals to prevent ajax conflict possibilities.
@@ -82,38 +100,6 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 = 2.0.2 = * Consolidate all styling into one function. Bug fix for echo on line 196.
 = 2.0.1 = * Improvement: Add option to disable cart notifications (e.g. if quantity in cart is less than min quantity of auto-apply coupon).
 = 2.0.0 = * Line item name option in cart. Bug fix to minimum coupon quantity if not restricted to a product. Improvements to troubleshooting coupon min/max quantity. Reduction of js dependencies. Eliminated warnings for unset post vars.  Improved validation on coupon quantities.
-= 1.3.10 = * Bug fix for add-to-cart - including ajax and parameter based actions.
-= 1.3.7 = * If apply-via-url is attempted and no product is in cart, cache coupon and retry on next cart visit.
-= 1.3.6 = * Improved option descriptions in admin.
-= 1.3.5 = * Compatibility check for WC 4.8.
-= 1.3.3 = * Compatibility check for WC 4.7. Do not display quantity related offer or attempt to auto-apply coupon if an individual use coupon has already been auto applied.
-= 1.3.2 = * Compatibility check for WC 4.6
-= 1.3.1 = * Finely detailed troubleshooting mode, encompassing all existing coupons
-= 1.2.16 = * Compatibility with WC 4.5, bug fix for coupon expiration unixtime
-= 1.2.15 = * Compatibility with WP 5.5
-= 1.2.14 = * Improvements to settings interface
-= 1.2.12 = * Compatibility check for WC 4.3
-= 1.2.11 = * Accommodation for custom admin URL
-= 1.2.10 = * Compatibility check for WC 4.2
-= 1.2.9 = * Compatibility check for WC 4.1
-= 1.2.8 = * Compatibility with WP 5.4
-= 1.2.7 = * Updates to plugin name
-= 1.2.6 = * Compatibility check for WC 4.0
-= 1.2.5 = * Minor updates for WC 3.9
-= 1.2.4 = * Minor updates for WC 3.8
-= 1.2.3 = * Compatibility with WP 5.3
-= 1.2.2 = * Minor updates for WC 3.7
-= 1.2.1 = * Assign cart notifications a css class of 'wac' for ease of further customization.
-= 1.2.0 = * Added handling of individual use coupons. Improved icons and color compatibility.
-= 1.1.1 = * Improved admin input validation and input descriptions. Added cart messaging for max quantity limit.
-= 1.0.9 = * WooCommerce version compatibility testing and indicator
-= 1.0.8 = * current_user_can fixes
-= 1.0.7 = * Helper function fixes
-= 1.0.6 = * Adjusted keywords and installation instructions
-= 1.0.5 = * Fixed removal logic when coupon no longer qualifies
-= 1.0.3 = * Fixed empty admin menu item
-= 1.0.2 = * Improved images and tags
-= 1.0.1 = * Basic functionality created
 
 
 == Frequently Asked Questions ==
@@ -129,6 +115,3 @@ Auto Coupons will work with a non-standard cart page name.  Just open or save an
 
 = How can I troubleshoot my coupons? =
 To troubleshoot, you must be logged in as an administrator.  Visit the cart page and press the 'Auto Coupons Status' button to list all coupons with status.
-
-= Where can I get support? =
-Reach out to us anytime for [additional support](https://richardlerma.com/#contact).
