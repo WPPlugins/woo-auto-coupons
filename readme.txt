@@ -1,13 +1,13 @@
 === Auto Coupons for WooCommerce ===
 Contributors: rermis
-Tags: woocommerce, coupons, auto apply, quantity, discount
+Tags: woocommerce, coupons, auto apply, discount, duplicate
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
-Tested up to: 6.4
-Stable tag: 3.0.0
+Tested up to: 6.5
+Stable tag: 3.0.14
 
-Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
+Apply WooCommerce Coupons automatically with a fast, lightweight plugin. Set minimum product quantities, apply coupons by URL or automatically.
 
 == Description ==
 Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
@@ -28,7 +28,7 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 
 &#9989;  **Bulk Updates** - Update auto-apply on active coupons in bulk.
 
-&#9989;  **Duplicate Coupons** - Easily duplicate coupons without manually copying settings.
+&#9989;  **Copy Coupons & More** - Duplicate coupons, products, posts and pages.
 
 &#9989;  **Streamline Email** Restrictions - Prompt for customer email in cart when a coupon with email restrictions is applied.
 
@@ -49,6 +49,11 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 3.0.14 = * Compatibility checks, additional input sanitization.
+= 3.0.12 = * Minor css improvements.
+= 3.0.11 = * Bug fix to admin cache-clear.
+= 3.0.9 = * Minor setup improvements.
+= 3.0.7 = * Minor bug fixes.
 = 3.0.0 = * Redesigned interface. Improvements to native WC email restriction behavior. Dependencies for future features.
 = 2.4.1 = * Compatibility with WC 8.5. 
 = 2.4.0 = * Compatibility with WC 8.3. Improvements to cart blocks. Removed cache logic for coupon links.

@@ -1,37 +1,36 @@
 <?php
 /*
 Plugin Name: Auto Coupons for WooCommerce
+Plugin URI: https://richardlerma.com/plugins/
 Description: Apply WooCommerce Coupons automatically with a simple, fast and lightweight plugin.
 Author: RLDD
-Version: 3.0.0
+Author URI: https://richardlerma.com/contact/
+Requires Plugins: woocommerce
+Version: 3.0.14
 Text Domain: woo-auto-coupons
-Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2019-2024 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 7.0
-WC tested up to: 8.5
+WC tested up to: 8.9
 */
 
-global $wp_version,$wac_version,$wac_pro_version,$wac_version_type; $wac_version='3.0.0';
+global $wp_version,$wac_version,$wac_pro_version,$wac_version_type; $wac_version='3.0.14';
 $wac_version_type='GPL';
 $wac_pro_version=get_option('wac_pro_version');
-if(function_exists('wac_pro')) $wac_version_type='PRO';
+if(function_exists('wac_pro_activate')) $wac_version_type='PRO';
 if(!defined('ABSPATH')) exit;
 
 function wac_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
 if(defined('WP_DEBUG') && true===WP_DEBUG) add_action('activated_plugin','wac_error');
 
 function wac_activate($upgrade) {
-  global $wpdb;
-  global $wac_version;
+  global $wpdb,$wac_version;
   require_once(ABSPATH.basename(get_admin_url()).'/includes/upgrade.php');
   update_option('wac_db_version',$wac_version,'no');
-  if(function_exists('wac_pro_ping'))wac_pro_ping(2);
+  if(function_exists('wac_pro_ping'))wac_pro_ping();
 }
 register_activation_hook(__FILE__,'wac_activate');
-function wac_shh() { ?><style type='text/css'>div.error{display:none!important}</style><?php }
-if(wac_is_path(basename(get_admin_url()).'/plugins.php') && wac_is_path('plugin=woo-auto-coupons')) add_action('admin_head','wac_shh'); 
 
 function wac_add_action_links($links) {
   $settings_url=get_admin_url(null,'admin.php?page=woo-auto-coupons');
@@ -108,15 +107,16 @@ function wac_adminMenu() {
 
   function wac_admin() {
     global $wp_version,$wac_version,$wac_pro_version,$wac_version_type;
-    $bulk_apply_future=$bulk_apply_active='';
-    $coupon_dup=0;
+    $bulk_apply_future=$bulk_apply_active=$dup_post_type='';
+    $dup_post=0;
     $get_version=wac_r("SELECT @@version as version;");
     if($get_version) foreach($get_version as $row):$mysql_version=$row->version;endforeach;
 
     if(isset($_POST['wac_uninstall']) && check_admin_referer('config_wac','wac_config')) {
       if(isset($_POST['bulk_apply_future'])) $bulk_apply_future=sanitize_text_field($_POST['bulk_apply_future']); update_option('wac_bulk_apply_future',$bulk_apply_future);
       if(isset($_POST['bulk_apply_active'])) $bulk_apply_active=sanitize_text_field($_POST['bulk_apply_active']);
-      if(isset($_POST['coupon_dup'])) $coupon_dup=intval($_POST['coupon_dup']);
+      if(isset($_POST['dup_post_type'])) $dup_post_type=sanitize_text_field($_POST['dup_post_type']);
+      if(isset($_POST['dup_post'])) $dup_post=intval($_POST['dup_post']);
       $coupon_email=intval($_POST['coupon_email']); update_option('wac_coupon_email',$coupon_email);
       $email_prompt=sanitize_text_field($_POST['email_prompt']); update_option('wac_email_prompt',$email_prompt);
       $email_err=sanitize_text_field($_POST['email_err']); update_option('wac_email_err',$email_err);
@@ -136,11 +136,20 @@ function wac_adminMenu() {
     }
 
     $install_alert='';
-    if(!in_array('woocommerce/woocommerce.php',apply_filters('active_plugins',get_option('active_plugins')))) {
-      if(!function_exists('wac_get_email')) $install_alert.="
+    if(!in_array('woocommerce/woocommerce.php',apply_filters('active_plugins',get_option('active_plugins'))) && !function_exists('wac_get_email'))
+      $install_alert.="
       <div class='wac_alert'>
         WooCommerce is required for the Auto Coupons plugin to work. <a href='https://wordpress.org/plugins/woocommerce/' target='_blank'>Download for free</a> or <a href='plugins.php' target='_blank'>Activate</a>.
       </div><br>";
+
+    if(empty($install_alert) && !function_exists('wac_get_email') && !isset($_REQUEST['tab']) && $wac_version!==get_option('wac_dismiss_upgrade')) {
+      if(isset($_GET['wac_dismiss_upgrade'])) update_option('wac_dismiss_upgrade',$wac_version,'no');
+      else $install_alert.="
+      <div style='margin:3em'>&nbsp;</div>
+      <div style='position:absolute;margin:-4em 0 0 0.5em;background:#0071a2;font-weight:500;font-size:1.3em;color:#fff;padding:1em;border-radius:5px'>
+        New Features Available <a href='?page=woo-auto-coupons&wac_dismiss_upgrade' style='font-size:.8em;color:#ffffff7a;margin-left:1em'>dismiss</a>
+        <span class='dashicons dashicons-arrow-down' style='position:absolute;bottom:-0.55em;zoom:2;right:15%;color:#0071a2;'></span>
+      </div>";
     }
 
     $coupons=wac_r("
@@ -188,11 +197,11 @@ function wac_adminMenu() {
       if(isset($_POST['wac_reset_cache']) && intval($_POST['wac_reset_cache'])>0) wac_clear_cache();
       ?>
       <div class='wrap'>
-        <?php echo $install_alert;?>
         <div style='margin-bottom:1em'>
-          <img style='width:4em;filter:brightness(0.94);' src='https://ps.w.org/woo-auto-coupons/assets/icon-256x256.png'>
-          <h2 style='display:inline-block;vertical-align:top;letter-spacing:.2em;font-variant-caps:all-petite-caps;color:#0071b2;'>Auto Coupons for WooCommerce</h2>
+          <img style='width:4em;filter:brightness(0.94);' src='https://ps.w.org/woo-auto-coupons/assets/icon-256x256.png?n=1'>
+          <h2 style='display:inline-block;vertical-align:top;letter-spacing:.2em;font-variant-caps:all-petite-caps;color:#0071b2;'>&nbsp;Auto Coupons for WooCommerce</h2>
         </div>
+        <?php echo $install_alert;?>
 
         <script>
           function wac_getE(e) {return document.getElementById(e);}
@@ -200,9 +209,13 @@ function wac_adminMenu() {
           function wac_tab(t) {
             wac_getE('wac_tab').value=t;
             var tre=document.querySelectorAll('#wac_admin tr');
-            tre.forEach(tr=>{var hasClass=tr.classList.contains(t);tr.style.display=hasClass?'table-row':'none';});
+            tre.forEach(tr=>{
+              var sel=tr.classList.contains(t);
+              if(tr.classList.contains('form_save')) if(t=='pro') sel=false; else sel=true;
+              tr.style.display=sel?'table-row':'none';
+            });
             var navItems=document.getElementsByClassName('nav-tab');
-            for(var i=0; i< navItems.length; i++) {
+            for(var i=0; i<navItems.length; i++) {
               var navItem=navItems[i];
               var isT=navItem.onclick.toString().includes("'"+t+"'");
               if(isT) navItem.classList.add('nav_sel'); else navItem.classList.remove('nav_sel');
@@ -215,7 +228,7 @@ function wac_adminMenu() {
           <a href='#!' class='nav-tab' onclick="wac_tab('options')"><?php if(function_exists('wac_get_email')) echo 'Options'; else echo 'PRO Options';?></a>
           <a href='#!' class='nav-tab' onclick="wac_tab('pro')"><?php if(function_exists('wac_get_email')) echo 'PRO Support'; else echo 'Upgrade';?></a>
         </div>
-        <form name='wac_admin' method='post' action='?page=woo-auto-coupons' onchange="unsaved_changes=true;">
+        <form name='wac_admin' id='wac_admin' method='post' action='?page=woo-auto-coupons' onchange="unsaved_changes=true;" onsubmit="unsaved_changes=false;">
           <table id='wac_admin' style='background:#fff;border:1px solid #ddd;padding:1em;width:-webkit-fill-available;max-width:90em'>
 
             <tr class='status'>
@@ -228,7 +241,7 @@ function wac_adminMenu() {
               <td class='items'>
                 <div style='background:#fff'>
                   <input type='hidden' name='wac_reset_cache' value=0>
-                  <a class='button' style='display:block;width:fit-content' href='#!' onclick="previousElementSibling.value=1;this.form.submit();">Reset Coupon Cache</a>
+                  <a class='button' style='display:block;width:fit-content' href='#!' onclick="previousElementSibling.value=1;document.getElementById('wac_admin').submit();">Reset Coupon Cache</a>
                   <br>Reset the coupon cache to reset dismissed notifications or coupons removed from cart.
                 </div>
                 <div>
@@ -272,14 +285,22 @@ function wac_adminMenu() {
             </tr>
 
             <tr class='options'>
-              <td>Duplicate Coupon</td>
-              <td class='items'>
-                <select name='coupon_dup' onchange="if(this.value>0) alert('Coupon '+this.options[this.selectedIndex].text+' will be duplicated upon saving this form.\n\nExpiration date and usage history will not be copied.');">
-                  <option value=0>Select a coupon
-                  <?php if(function_exists('wac_sel_coupon')) echo wac_sel_coupon();?>
+              <td style='vertical-align:top'>Duplicator
+                <select multiple name='dup_post_type' id='dup_post_type' onchange="wac_filter_post_type()" style='float:right;padding:0;overflow:hidden'>
+                  <option value='Shop Coupon' <?php if(empty($dup_post_type) || $dup_post_type=='Shop Coupon') echo 'selected'; ?>>Coupon
+                  <option value='Product' <?php if($dup_post_type=='Product') echo 'selected'; ?>>Product
+                  <option value='Page' <?php if($dup_post_type=='Page') echo 'selected'; ?>>Page
+                  <option value='Post' <?php if($dup_post_type=='Post') echo 'selected'; ?>>Post
+                </select>
+                <style>#dup_post_type option{padding:.5em 1em}#dup_post_type option:checked{background:#2271b1;color:#fff}</style>
+              </td>
+              <td class='items' style='vertical-align:top'>
+                <select name='dup_post' id='dup_post' onchange="if(this.value>0) wac_confirm_dup(this.options[this.selectedIndex].text);">
+                  <option value=0>
+                  <?php if(function_exists('wac_sel_post')) echo wac_sel_post();?>
                 </select> &nbsp;
-                <input type='submit' class='button' style='' value='Duplicate' onclick="if(previousElementSibling.value<1) {alert('Select a coupon to duplicate.');return false}; unsaved_changes=false;">
-                <?php if($coupon_dup>0 && function_exists('wac_dup_coupon')) echo wac_dup_coupon($coupon_dup);?>
+                <input type='submit' class='button' style='' value='Duplicate' onclick="unsaved_changes=false;">
+                <?php if($dup_post>0 && function_exists('wac_dup_post')) echo wac_dup_post($dup_post);?>
               </td>
             </tr>
 
@@ -287,18 +308,17 @@ function wac_adminMenu() {
               <td>Email Restrictions</td>
               <td class='items'>
                 <div>
-                  <span title='Without this option, WooCommerce will not verify email restrictions on a coupon until the last step of checkout.'><span class="dashicons dashicons-editor-help"></span> Prompt for customer email immediately when a coupon with email restrictions is applied.</span><br>
+                  <span title='Without this option, WooCommerce will not verify email restrictions on a coupon until the last step of checkout.'><span class="dashicons dashicons-editor-help"></span> Prompt for customer email when an auto-applied coupon with email restrictions is found.</span><br>
                   <select name='coupon_email'>
-                    <option value=0 <?php if($coupon_email<1) echo 'selected';?>>Off
-                    <option value=1 <?php if($coupon_email==1) echo 'selected';?>>Auto Applied Coupons
-                    <option value=2 <?php if($coupon_email==2) echo 'selected';?>>ALL Coupons
+                    <option value=0 <?php if($coupon_email<1) echo 'selected';?>>Prompt Off
+                    <option value=1 <?php if($coupon_email==1) echo 'selected';?>>Prompt On
                   </select><br><br>
                   Customer Email Prompt<br>
-                  <input type='text' style='width:100%' name='email_prompt' placeholder='Verify your email address to apply coupon code {coupon}' value='<?php echo $email_prompt;?>'><br><br>
+                  <input type='text' style='width:100%' name='email_prompt' placeholder='Verify your email address to check for eligible promotions.' value='<?php echo $email_prompt;?>'><br><br>
                   Failed Verification<br>
-                  <input type='text' style='width:100%' name='email_err' placeholder='Email is not associated with coupon code {coupon}. Please try again.' value='<?php echo $email_err;?>'><br><br>
+                  <input type='text' style='width:100%' name='email_err' placeholder='Email is not associated with any promotions. Try again?' value='<?php echo $email_err;?>'><br><br>
                   Dismiss Prompt<br>
-                  <input type='text' style='width:100%' name='email_dismiss' placeholder='Are you sure you want to dismiss coupon code {coupon}?' value='<?php echo $email_dismiss;?>'>
+                  <input type='text' style='width:100%' name='email_dismiss' placeholder='Are you sure you want to dismiss?' value='<?php echo $email_dismiss;?>'>
                 </div>
               </td>
             </tr>
@@ -326,15 +346,26 @@ function wac_adminMenu() {
             </tr>
 
             <tr class='pro admin' style='background:aliceblue;font-size:1.1em'>
-              <td nowrap style='color:#2271b1;vertical-align:text-top'><b>Auto Coupons PRO</b></td>
+              <td nowrap style='color:#2271b1;vertical-align:text-top'><b>Auto Coupons PRO</b>
+                <?php if(function_exists('wac_pro_activate')) {?>
+                  <div style='margin:1em 0'>
+                    <span class="dashicons dashicons-image-rotate" style='color:#2271b1'></span>
+                    <a style='font-weight:normal;font-size:.9em' href='<?php echo get_admin_url(null,'admin.php?page=woo-auto-coupons&pro_update=1&tab=pro');?>'>Check for Updates</a>
+                  </div>
+                <?php } ?>
+              </td>
               <td>
 
                 <div style='float:right;margin:-1em -1em -1em 1em;padding:2em;background:#dddbdb4f'>
                   <a href='#!' style='width:100%;text-align:center;margin:.5em 0;' class='button wac_btn' onclick="wac_getE('wac_diag').style.display='block';">Diagnostics</a>
                   <a href='https://richardlerma.com/contact/?imsg=' target='_blank' style='width:100%;text-align:center;margin: 0.5em 0;' class='button wac_btn' onclick="this.href+=append_diag('wac_diag');">Contact Support</a>
                 </div>
-                <style>#wac_admin .wac_btn{background:#2271b1;color:#fff}#wac_admin .wac_btn:hover{background:#134976}</style>
-                <?php if(function_exists('wac_get_email')) {?><div style='font-weight:bold;color:green'>ACTIVE <span class="dashicons dashicons-yes" style='color:green'></span> <a style='font-weight:normal;font-size:.9em' href='<?php echo get_admin_url(null,'admin.php?page=woo-auto-coupons&pro_update=1&tab=pro');?>'>Check for Updates</a></div><?php } ?>
+                <style>#wac_admin .wac_btn{background:#2271b1;color:#fff;background-blend-mode:lighten;background-image:linear-gradient(#00000038 0 0);}#wac_admin .wac_btn:hover{background-blend-mode:darken;}</style>
+                <?php if(function_exists('wac_get_email')) { ?>
+                  <div style='font-weight:bold;color:green'>Active
+                    <br><a class='button wac_btn' style='background-color:green;border:seagreen;margin:1em 0;font-weight:normal;font-size:.9em' href='https://www.paypal.com/myaccount/autopay/' target='_blank'>Manage Subscription</a>
+                  </div><?php 
+                } ?>
 
                 <div id='wac_diag' style='display:none;background:#fff;padding:1em;font-size:.9em'>
                   <b>Configuration</b><br>
@@ -364,7 +395,7 @@ function wac_adminMenu() {
                   <div style='color:#2271b1;font-size:1.1em;opacity:.7;margin-bottom:2em'>Features</div>
                   <ul style='list-style:disc;margin:2em'>
                     <li><b>Bulk Updates</b><br>Set existing or future coupons in bulk to auto-apply automatically.
-                    <li><b>Duplicate Coupons</b><br>Easily duplicate coupons without manually copying settings.
+                    <li><b>Copy Coupons & More</b><br>Easily duplicate coupons, products, posts and pages.
                     <li><b>Email Restrictions</b><br>Prompt for customer email in cart when a coupon with email restrictions is applied.
                     <li><b>Coupon Defaults</b><br>Set default verbiage for new coupons.
                     <li><b>Dedicated Support</b><br>Dedicated support by email within an average 4 hour response time.
@@ -376,10 +407,16 @@ function wac_adminMenu() {
               </td>
             </tr>
 
+            <tr class='form_save' style='background:#fff'>
+              <td colspan='2'>
+                <a href='update-core.php' target='_blank' class='page-title-action button' style='margin-top:3em'>Check for Updates</a>
+                <?php echo wp_nonce_field('config_wac','wac_config');?>
+                <input type='hidden' id='wac_tab' name='tab'>
+                <input type='submit' class='page-title-action' style='padding:1em 8em;float:right' value='Save' onclick='unsaved_changes=false;'>
+              </td>
+            </tr>
+
           </table>
-          <?php echo wp_nonce_field('config_wac','wac_config');?>
-          <input type='hidden' id='wac_tab' name='tab'>
-          <input type='submit' class='page-title-action' style='margin:1em 0;padding:1em 2em' value='Save' onclick='unsaved_changes=false;'>
         </form>
       </div>
       <style>
@@ -406,6 +443,8 @@ function wac_adminMenu() {
         #wac_admin .wac_new select{background:#f3f5f6}
         #wac_admin td.items div.cpn div{display:inline-block;margin:.5em;padding:.5em;color:#2271b1;cursor:pointer;box-shadow:inset 0px 0px 2px 0px #ddd;background:#fafafa}
         #wac_admin td.items div.cpn div:hover{border:1px solid #2271b1;color:darkslategray}
+        #wac_admin input[type='submit']:hover{background:#fff;color:#0071b2}
+        #wac_admin input[type='submit']{color:#fff;background:#0071b2}
       </style>
 
       <script type='text/javascript'>
@@ -424,6 +463,25 @@ function wac_adminMenu() {
           d=d.replace(/(\r\n|\r|\n)/g,'%0A');
           d=d.replace(/<\/?[^>]+(>|$)/g,'');
           return 'Type your inquiry here%0A%0A%0ADiagnostics follow:%0A-------------%0A'+d;
+        }
+
+        function wac_filter_post_type() {
+          var t=wac_getE('dup_post_type'); if(!t) return;
+          var p=wac_getE('dup_post');
+          var og=p.querySelectorAll('optgroup');
+          p.options[0].textContent="Select a "+t.value;
+          og.forEach(function(g) {
+            if(t.value==g.label) g.style.display='block';
+            else g.style.display='none';
+          });
+        }
+        wac_filter_post_type();
+
+        function wac_confirm_dup(sel){
+          var pvr='';
+          var t=wac_getE('dup_post_type');
+          if(t.value=='Product') pvr='\n\nProduct variations (if applicable) will be copied, but will not be visible until the \'Product data type\' is toggled to \'Variable product\'.';
+          alert(sel+' will be duplicated as a draft.'+pvr);
         }
       </script><?php
   }
@@ -492,20 +550,20 @@ add_action('wp_footer','wac_cart_button');
 
 function wac_apply_coupons() {
   global $woocommerce,$coupon_codes;
+  if(!is_object($woocommerce)) return;
   if(!is_object($woocommerce->cart)) return;
   $cart=$woocommerce->cart;
   if(isset($_POST['wac_reset_cache']) && intval($_POST['wac_reset_cache'])>0) wac_clear_cache();
-  //if(current_user_can('administrator')) print_r($cart->applied_coupons);
-  $cart_items=$apply_indv=$email_prompted=0;
+  $cart_items=$apply_indv=$disp_email_prompt=$email_match=0;
   $req=$req2=$coupon=$cart_email=$wac_email='';
   $meta='_wc_%_apply';
   $cart_qty=$woocommerce->cart->get_cart_contents_count();
-  if(is_object($woocommerce->session->get('customer'))) $cart_email=$woocommerce->session->get('customer')['email'];
+  if(is_object($woocommerce->session) && $woocommerce->session->get('customer')) {$c=$woocommerce->session->get('customer'); if(isset($c['email'])) $cart_email=$c['email'];}
   $coupon_email=get_option('wac_coupon_email');
   if($coupon_email>0 && function_exists('wac_get_email')) $wac_email=wac_get_email();
-  $email_prompt=get_option('wac_email_prompt'); if(empty($email_prompt)) $email_prompt='Verify your email address to apply coupon code {coupon}';
-  $email_err=get_option('wac_email_err'); if(empty($email_err)) $email_err='Email is not associated with coupon code {coupon}. Please try again.';
-  $email_dismiss=get_option('wac_email_dismiss'); if(empty($email_dismiss)) $email_dismiss='Are you sure you want to dismiss coupon code {coupon}?';
+  $email_prompt=get_option('wac_email_prompt'); if(empty($email_prompt)) $email_prompt='Verify your email address to check for eligible promotions.';
+  $email_err=get_option('wac_email_err'); if(empty($email_err)) $email_err='Email is not associated with any promotions. Try again?';
+  $email_dismiss=get_option('wac_email_dismiss'); if(empty($email_dismiss)) $email_dismiss='Are you sure you want to dismiss?';
   $min_qty_ntf=get_option('wac_min_qty_ntf'); if(empty($min_qty_ntf)) $min_qty_ntf="Add {Qty Diff} more {Product} to qualify for a discount.";
   $max_qty_ntf=get_option('wac_max_qty_ntf'); if(empty($max_qty_ntf)) $max_qty_ntf="Reduce {Product} quantity to {Max Qty} to qualify for a discount.";
 
@@ -516,7 +574,7 @@ function wac_apply_coupons() {
   if(!empty($coupon)) $req.=" AND post_title='$coupon'";
 
   if($trb<1) {
-    $req2.=" WHERE(individual='yes' OR apply IS NOT NULL)";
+    $req2.=" WHERE(individual='yes' OR apply IS NOT NULL OR c_email IS NOT NULL)";
     $req.=" AND IFNULL(FROM_UNIXTIME(NULLIF(x.meta_value,'')),NOW())>=NOW()";
   }
 
@@ -602,7 +660,7 @@ function wac_apply_coupons() {
       }
 
       if(empty($item)) $item='item';
-      
+
       if($c->min_qty>0 && $qty_in_cart<$c->min_qty) {
         $valid=0; $reason.=" Min $item quantity: {$c->min_qty}. Quantity in cart: $qty_in_cart.";
         if($wc_min_ntf>0 && wac_is_path('cart')!==false) {
@@ -613,7 +671,7 @@ function wac_apply_coupons() {
           echo "<div class='woocommerce-message wac'><i class='fas fa-sort-amount-up'></i> $ntf</div>";
         }
       }
-        
+
       if($c->max_qty>0 && $qty_in_cart>$c->max_qty) {
         $valid=0; $reason.=" Max $item quantity: {$c->max_qty}. Quantity in cart: $qty_in_cart.";
         if($wc_max_ntf>0 && wac_is_path('cart')!==false) {
@@ -625,7 +683,7 @@ function wac_apply_coupons() {
         }
       }
     }
-    
+
     if($user_removed_coupon==strtolower($coupon_code) && $c->apply=='_wc_auto_apply') {
       if($valid<1) wac_removed_coupon(); // uncache coupon if invalid
       if($valid>0) {
@@ -643,29 +701,24 @@ function wac_apply_coupons() {
 
     if($valid>0) $valid=wac_is_coupon_valid($coupon_code);
 
-    if(!empty($c->c_email) && $valid>0 && ($coupon_email>1 || ($coupon_email==1 && $c->apply=='_wc_auto_apply'))) {
-      if(wac_is_path('checkout') && !empty($wac_email) && empty($cart_email)) if(function_exists('wac_prefill_email')) add_action('wp_footer',function()use($wac_email){wac_prefill_email($wac_email);});
-      if((empty($cart_email) && empty($wac_email)) || (stripos($c->c_email,"\"$cart_email\"")===false && stripos($c->c_email,"\"$wac_email\"")===false) && function_exists('wac_email_prompt')) {
-        if(wac_is_path('cart,checkout') && $email_prompted<1) {
-          $email_prompted=1;
-          if(!empty($wac_email)) $prompt=$email_err; else $prompt=$email_prompt;
-          $prompt=str_ireplace('{coupon}',"<b>$coupon_code</b>",$prompt);
-          $dismiss=str_ireplace('{coupon}',$coupon_code,$email_dismiss);
-          echo wac_email_prompt($prompt,$dismiss,$coupon_code);
-        }
-        //wac_cache_coupon($coupon_code); // cache for next wac_apply_coupons call
+    if(function_exists('wac_email_prompt') && !empty($c->c_email) && $valid>0 && ($coupon_email>1 || ($coupon_email==1 && $c->apply=='_wc_auto_apply'))) {
+      if((!empty($cart_email) && stripos($c->c_email,"\"$cart_email\"")!==false) || (!empty($wac_email) && stripos($c->c_email,"\"$wac_email\"")!==false)) {
+        $email_match=1;
+        $reason.=" Email $cart_email $wac_email matches restrictions.";
+      }
+      else {
+        if(wac_is_path('cart,checkout')) $disp_email_prompt=1;
         $valid=0; $reason.=' Email restriction not verified.';
       }
-      else $reason.=" Email $cart_email $wac_email matches restrictions.";
     }
 
     if($valid>0 && ($applied>0 || !empty($coupon) || $c->apply=='_wc_auto_apply')) {
-      if(!$applied) $woocommerce->cart->add_discount($coupon_code); // Apply To Cart
+      if($applied<1) $woocommerce->cart->add_discount($coupon_code); // Apply To Cart
       if($cart_qty==0) wac_cache_coupon($coupon);
       $apply_type='';
       if(!empty($individual_use)) $apply_indv=$coupon_code; 
       if($c->apply=='_wc_auto_apply') {
-        $apply_type=' Auto-'; 
+        $apply_type=' Auto-';
         array_push($coupon_codes,$coupon_code); // Style line item
       }
       if($trb>0) $reason.="{$apply_type}Applied successfully $individual_use";
@@ -675,7 +728,7 @@ function wac_apply_coupons() {
       if($trb>0) $reason.="Eligible $apply_type. $individual_use";
     }
 
-    if($valid==0 && $applied && stripos($reason,'Manual')===false) $woocommerce->cart->remove_coupon($coupon_code); // Remove From Cart
+    if($valid<1 && $applied>0 && stripos($reason,'Manual')===false) $woocommerce->cart->remove_coupon($coupon_code); // Remove From Cart
 
     if($trb>0) {
       if(empty($reason)) $reason=wac_is_coupon_valid($coupon_code,1);
@@ -683,10 +736,16 @@ function wac_apply_coupons() {
     }
 
   }
-  if(!wp_doing_ajax()) add_action('wp_footer','wac_style_coupons');
-  
-  $output=ob_get_clean();
-  add_action('the_content',function($content) use ($output) {return $output.$content;});
+  if(function_exists('wac_email_prompt') && $disp_email_prompt>0) {
+    if(!empty($wac_email) && $email_match<1) $prompt=$email_err; else $prompt=$email_prompt;
+    echo wac_email_prompt($prompt,$email_dismiss,$wac_email);
+    if(wac_is_path('checkout') && !empty($wac_email) && empty($cart_email)) if(function_exists('wac_prefill_email')) add_action('wp_footer',function()use($wac_email){wac_prefill_email($wac_email);});
+  }
+  if(!wp_doing_ajax() && !did_action('woocommerce_add_to_cart')) {
+    add_action('wp_footer','wac_style_coupons');
+    $output=ob_get_clean();
+    add_action('the_content',function($content) use ($output) {return $output.$content;});
+  }
 }
 
 if(isset($_GET['coupon'])) {
@@ -701,7 +760,12 @@ else {
   add_action('woocommerce_cart_loaded_from_session','wac_apply_coupons'); // Ajax
 }
 
-function wac_cart_coupon() {if(!isset($_POST['coupon_code'])) return; $coupon=$_POST['coupon_code'];$user_removed_coupon=wac_get_removed_coupon(); if($user_removed_coupon==strtolower($coupon)) wac_removed_coupon();}
+function wac_cart_coupon() {
+  if(!isset($_POST['coupon_code'])) return;
+  $coupon=sanitize_text_field($_POST['coupon_code']);
+  $user_removed_coupon=wac_get_removed_coupon();
+  if($user_removed_coupon==strtolower($coupon)) wac_removed_coupon();
+}
 if(isset($_POST['coupon_code'])) wac_cart_coupon();  // WC Apply
 
 
@@ -811,6 +875,7 @@ function wac_style_coupons() {
 
 // WC Admin Coupon Quantity
 function wac_add_coupon_fields() {
+  wp_nonce_field('wac_coupon_nonce','wac_coupon_nonce_field');
   $cart_page=end(array_filter(explode('/',wc_get_cart_url())));
   update_option('wac_cart_page',$cart_page,'no'); // update cart page cache
   
@@ -835,12 +900,19 @@ function wac_add_coupon_fields() {
   $wc_min_ntf_check=$wc_max_ntf_check='';
   if($wc_min_ntf>0) $wc_min_ntf_check='checked';
   if($wc_max_ntf>0) $wc_max_ntf_check='checked';
-
+  
+  $alert='';
+  if(!function_exists('wac_get_email')) {
+    $auto_apply=get_post_meta($post_id,'_wc_auto_apply',true);
+    $customer_email=get_post_meta($post_id,'customer_email',true);
+    if($auto_apply=='yes' && !empty($customer_email)) $alert="<div style='padding:2em 2em 4em;font-size:1.1em;'><span style='font-weight:500'><span class='dashicons dashicons-warning' style='color:red'></span> Setting this coupon to Auto-Apply with email restrictions is not recommended. WooCommerce does not validate emails against a coupon until payment, therefore this coupon will initially auto-apply to all carts.</span><br><br>Upgrade to <a href='admin.php?page=woo-auto-coupons&tab=pro'>Auto Coupons PRO</a> for improved handling of auto-apply coupons with email restrictions.</div>";
+  }
   echo "<div class='options_group'>
     <style>.coupon-link{display:block;margin:1em;padding:1em;border-radius:5px;white-space:nowrap;overflow-x:auto;background:#fff}</style>
     <p class='form-field' style='background:#0073aa;margin:1em 0 0'><label style='color:#fff;font-variant-caps:all-small-caps;font-size:1.3em'><span class='dashicons dashicons-admin-settings' style='vertical-align:text-top'></span> Auto Coupons</label></p>";
+    echo $alert;
     woocommerce_wp_checkbox(array('id'=>'_wc_url_apply','label'=> __('Apply via URL','wc-url-apply'),'placeholder'=>'','description'=> __('Allow coupons to be applied with a link.<span class=\'coupon-link\'><b>Add a coupon to cart</b>: /cart/?coupon=<span class=\'cname\'>COUPON_NAME</span>.<br><b>Add a product & coupon</b>: /cart/?add-to-cart=<i>{Product ID or Variation ID}</i>&quantity=1&coupon=<span class=\'cname\'>COUPON_NAME</span><br><span class=\'wac_restr\'>&#9888; <i>If usage restrictions are present, product must be in cart when link is visited.</i></span></span>','wc-url-apply')));
-    woocommerce_wp_checkbox(array('id'=>'_wc_auto_apply','label'=> __('Auto Apply','wc-auto-apply'),'placeholder'=>'','desc_tip'=>'true','description'=> __('This setting will apply the coupon to ALL qualifying carts on the cart and checkout page.','wc-auto-apply')));
+    woocommerce_wp_checkbox(array('id'=>'_wc_auto_apply','label'=> __("Auto Apply",'wc-auto-apply'),'placeholder'=>'','desc_tip'=>'true','description'=> __('This setting will apply the coupon to ALL qualifying carts on the cart and checkout page.','wc-auto-apply')));
     woocommerce_wp_text_input(array('id'=>'_wc_prefix','label'=> __('Line Item Name','wc-prefix'),'placeholder'=>'Coupon:','desc_tip'=>'true','description'=> __('Enter a line item name to be shown before the coupon name in cart. e.g. Coupon: ','wc-prefix')));
 
 // Min Quantity
@@ -969,6 +1041,7 @@ function wac_add_coupon_fields() {
     wac_getE('_wc_max_qty').onchange=function(){wac_val_qty();};
     wac_getE('_wc_auto_apply').onclick=function(){if(this.checked)if(!wac_activate(this.id))this.checked=false;wac_dsp_options();}
     wac_getE('_wc_url_apply').onclick=function() {if(this.checked)if(!wac_activate(this.id))this.checked=false;wac_dsp_options();}
+    $alert
   </script>
   ";
 }
@@ -977,6 +1050,8 @@ add_action('woocommerce_coupon_options','wac_add_coupon_fields');
 
 // WC Save Admin Coupon Fields
 function wac_save_coupon($post_id,$coupon){
+  if(!isset($_POST['wac_coupon_nonce_field']) || !wp_verify_nonce($_POST['wac_coupon_nonce_field'],'wac_coupon_nonce')) return;
+
   $val_url=trim(get_post_meta($post_id,'_wc_url_apply',true));
   if(isset($_POST['_wc_url_apply'])) $new_url=sanitize_text_field($_POST['_wc_url_apply']); else $new_url='';
   if($val_url!=$new_url)update_post_meta($post_id,'_wc_url_apply',$new_url);
