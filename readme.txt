@@ -4,8 +4,8 @@ Tags: woocommerce, coupons, auto apply, discount, duplicate
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
-Tested up to: 6.5
-Stable tag: 3.0.14
+Tested up to: 6.6
+Stable tag: 3.0.17
 
 Apply WooCommerce Coupons automatically with a fast, lightweight plugin. Set minimum product quantities, apply coupons by URL or automatically.
 
@@ -49,6 +49,9 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 3.0.17 = * Bug fix to min items qty in cart.
+= 3.0.16 = * Compatibility with WP 6.6, WC 9.1
+= 3.0.15 = * Compatibility with WC 8.9, Added sanitization to setting tabs.
 = 3.0.14 = * Compatibility checks, additional input sanitization.
 = 3.0.12 = * Minor css improvements.
 = 3.0.11 = * Bug fix to admin cache-clear.

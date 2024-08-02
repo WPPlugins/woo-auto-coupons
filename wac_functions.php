@@ -6,16 +6,16 @@ Description: Apply WooCommerce Coupons automatically with a simple, fast and lig
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
 Requires Plugins: woocommerce
-Version: 3.0.14
+Version: 3.0.17
 Text Domain: woo-auto-coupons
 Copyright: (c) 2019-2024 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 7.0
-WC tested up to: 8.9
+WC tested up to: 9.1
 */
 
-global $wp_version,$wac_version,$wac_pro_version,$wac_version_type; $wac_version='3.0.14';
+global $wp_version,$wac_version,$wac_pro_version,$wac_version_type; $wac_version='3.0.17';
 $wac_version_type='GPL';
 $wac_pro_version=get_option('wac_pro_version');
 if(function_exists('wac_pro_activate')) $wac_version_type='PRO';
@@ -448,7 +448,7 @@ function wac_adminMenu() {
       </style>
 
       <script type='text/javascript'>
-        wac_tab('<?php if(isset($_REQUEST['tab'])) echo $_REQUEST['tab']; else echo 'status';?>');
+        wac_tab('<?php if(isset($_REQUEST['tab'])) echo sanitize_text_field($_REQUEST['tab']); else echo 'status';?>');
         var m_inc=1;
         var unsaved_changes=false;
         var usc_interval=setInterval(function() {
@@ -661,7 +661,7 @@ function wac_apply_coupons() {
 
       if(empty($item)) $item='item';
 
-      if($c->min_qty>0 && $qty_in_cart<$c->min_qty) {
+      if($c->min_qty>0 && $qty_in_cart>0 && $qty_in_cart<$c->min_qty) {
         $valid=0; $reason.=" Min $item quantity: {$c->min_qty}. Quantity in cart: $qty_in_cart.";
         if($wc_min_ntf>0 && wac_is_path('cart')!==false) {
           if(empty($c->min_qty_ntf)) $ntf=$min_qty_ntf; else $ntf=$c->min_qty_ntf;
