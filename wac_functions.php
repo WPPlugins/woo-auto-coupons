@@ -6,7 +6,7 @@ Description: Apply WooCommerce Coupons automatically with a simple, fast and lig
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
 Requires Plugins: woocommerce
-Version: 3.0.17
+Version: 3.0.18
 Text Domain: woo-auto-coupons
 Copyright: (c) 2019-2024 - rldd.net - All Rights Reserved
 License: GPLv3 or later
@@ -15,7 +15,7 @@ WC requires at least: 7.0
 WC tested up to: 9.1
 */
 
-global $wp_version,$wac_version,$wac_pro_version,$wac_version_type; $wac_version='3.0.17';
+global $wp_version,$wac_version,$wac_pro_version,$wac_version_type; $wac_version='3.0.18';
 $wac_version_type='GPL';
 $wac_pro_version=get_option('wac_pro_version');
 if(function_exists('wac_pro_activate')) $wac_version_type='PRO';
@@ -757,8 +757,15 @@ else {
   add_action('woocommerce_add_to_cart','wac_apply_coupons'); // Product
   add_action('woocommerce_before_checkout_form','wac_apply_coupons'); // Checkout
   add_action('woocommerce_before_cart','wac_apply_coupons'); // Cart
-  add_action('woocommerce_cart_loaded_from_session','wac_apply_coupons'); // Ajax
+  add_action('woocommerce_cart_loaded_from_session', 'wac_apply_coupons'); // Ajax Cart Load
+  add_action('woocommerce_after_cart_item_quantity_update', 'wac_apply_coupons'); // Ajax Quantity Update
+  add_action('woocommerce_cart_item_removed', 'wac_apply_coupons'); // Ajax Item Removed
+  add_action('woocommerce_cart_item_restored', 'wac_apply_coupons'); // Ajax Item Restored
 }
+
+function wac_refresh_on_quantity_change(){if(is_cart()||is_checkout()){echo "<script>jQuery(document.body).on('updated_cart_totals',function(){if(jQuery('.quantity input').length){location.reload();}});</script>";}}
+add_action('wp_footer','wac_refresh_on_quantity_change');
+
 
 function wac_cart_coupon() {
   if(!isset($_POST['coupon_code'])) return;
