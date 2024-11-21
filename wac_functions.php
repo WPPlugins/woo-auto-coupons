@@ -6,16 +6,16 @@ Description: Apply WooCommerce Coupons automatically with a simple, fast and lig
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
 Requires Plugins: woocommerce
-Version: 3.0.19
+Version: 3.0.21
 Text Domain: woo-auto-coupons
 Copyright: (c) 2019-2024 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
-WC requires at least: 7.0
-WC tested up to: 9.1
+WC requires at least: 8.0
+WC tested up to: 9.4
 */
 
-global $wp_version,$wac_version,$wac_pro_version,$wac_version_type; $wac_version='3.0.19';
+global $wp_version,$wac_version,$wac_pro_version,$wac_version_type; $wac_version='3.0.21';
 $wac_version_type='GPL';
 $wac_pro_version=get_option('wac_pro_version');
 if(function_exists('wac_pro_activate')) $wac_version_type='PRO';
@@ -766,7 +766,7 @@ else {
   add_action('woocommerce_cart_item_restored', 'wac_apply_coupons'); // Ajax Item Restored
 }
 
-function wac_refresh_on_quantity_change(){if(is_cart()||is_checkout()){echo "<script>jQuery(document.body).on('updated_cart_totals',function(){if(jQuery('.quantity input').length){location.reload();}});</script>";}}
+function wac_refresh_on_quantity_change(){if(function_exists('is_cart')) if(is_cart()||is_checkout()){echo "<script>jQuery(document.body).on('updated_cart_totals',function(){if(jQuery('.quantity input').length){location.reload();}});</script>";}}
 add_action('wp_footer','wac_refresh_on_quantity_change');
 
 
