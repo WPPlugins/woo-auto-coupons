@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.7
-Stable tag: 3.0.27
+Stable tag: 3.0.30
 
 Apply WooCommerce Coupons automatically with a fast, lightweight plugin. Set minimum product quantities, apply coupons by URL or automatically.
 
@@ -49,7 +49,8 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
-= 3.0.27 = * Check to handle corrupt serialization
+= 3.0.30 = * Bug fix to unserialize restrictions
+= 3.0.29 = * Bug fix to SQL case stmt
 = 3.0.26 = * Coupon Query optimization.
 = 3.0.23 = * Support for bulk apply settings.
 = 3.0.19 = * Automate checks for future-auto-apply.
