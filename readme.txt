@@ -3,9 +3,9 @@ Contributors: rermis
 Tags: woocommerce, coupons, auto apply, discount, duplicate
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
-Requires at least: 4.6
-Tested up to: 6.8
-Stable tag: 3.0.42
+Requires at least: 6.0
+Tested up to: 7.2
+Stable tag: 3.1.1
 
 Apply WooCommerce Coupons automatically with a fast, lightweight plugin. Set minimum product quantities, apply coupons by URL or automatically.
 
@@ -49,6 +49,13 @@ Apply WooCommerce Coupons automatically with a simple, fast and lightweight plug
 4. Troubleshooting mode
 
 == Changelog ==
+= 3.1.1  = * Improved PRO and WooCommerce detection to accommodate varying plugin directory names and loading order.
+= 3.1.0  = * Fix AJAX output compatibility. Added customizable removed-coupon notification.
+= 3.0.49 = * Improvement to AJAX checkout compatibility. Addition of coupon removal undo button.
+= 3.0.48 = * Coupon expiration timezone comparison fixes
+= 3.0.47 = * Compatibility with WC 10.7, WP 7.0
+= 3.0.45 = * Potential efficiency improvements & bug fixes
+= 3.0.43 = * Minor php warning fixes
 = 3.0.42 = * Fallback when customer declines cookies
 = 3.0.40 = * Fix PHP warnings for strpos
 = 3.0.39 = * Optimization option for old shortcode carts
